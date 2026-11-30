@@ -3,6 +3,9 @@ import { mcpAction, mcpList } from './lib/mcp.js'
 import { skillOperations } from './lib/skills.js'
 import { enhanceDraft, extractEnhanceContext } from './lib/enhance.js'
 import { sessionOperations } from './lib/sessions.js'
+import { credentialOperations } from './lib/credentials.js'
+import { jobOperations, scheduleOperations } from './lib/tasks.js'
+import { instructionOperations } from './lib/instructions.js'
 import manifest from './package.json' with { type: 'json' }
 
 export const name = 'dsh-powertools'
@@ -37,7 +40,11 @@ export function apply(ctx) {
   feature('mcp', ['mcpManager', 'settings'], child => (body, signal) => body.action === 'list'
     ? mcpList(child.mcpManager, child.settings)
     : mcpAction(child.mcpManager, child.settings, body, signal))
+  feature('credentials', ['credentials', 'profileContext'], credentialOperations)
   feature('skills', ['skills', 'workspaceRegistry', 'agentPresets', 'agents', 'profileContext'], skillOperations)
+  feature('instructions', ['workspaceRegistry', 'profileContext'], instructionOperations)
+  feature('jobs', ['jobs', 'sessions'], jobOperations)
+  feature('schedule', ['schedule'], scheduleOperations)
   feature('enhance', ['llm', 'agentDefaultModel', 'agents'], child => (body, signal) => {
     const agent = typeof body.sessionId === 'string' ? child.agents.get(body.sessionId) : undefined
     const selection = agent?.model.current() ?? child.agentDefaultModel.currentSelection()
@@ -56,7 +63,11 @@ export function apply(ctx) {
         if (body.feature === 'capabilities') return reply({
           version: manifest.version, profilePath: ctx.get('profileContext')?.patchPath,
           sessionDelete: handlers.has('sessions'),
-          mcp: handlers.has('mcp'), skills: handlers.has('skills'), enhance: handlers.has('enhance'),
+          sessionSearch: Boolean(ctx.get('sessionQuery')),
+          mcp: handlers.has('mcp'), credentials: handlers.has('credentials'),
+          skills: handlers.has('skills'), instructions: handlers.has('instructions'),
+          jobs: handlers.has('jobs'), schedule: handlers.has('schedule'),
+          enhance: handlers.has('enhance'),
         })
         const featureName = body.feature === 'session-delete' ? 'sessions' : body.feature
         const payload = body.feature === 'session-delete' ? { ...body, action: 'delete' } : body

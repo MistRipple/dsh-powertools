@@ -9,6 +9,9 @@ import { mcpAction, mcpList } from '../lib/mcp.js'
 import { readOpenFlags, stdioFields } from '../lib/platform.js'
 import { sessionOperations } from '../lib/sessions.js'
 import { parseSkill } from '../lib/skills.js'
+import { credentialOperations } from '../lib/credentials.js'
+import { jobOperations, scheduleOperations } from '../lib/tasks.js'
+import { instructionOperations } from '../lib/instructions.js'
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url)))
 
@@ -382,4 +385,251 @@ test('sessionOperations batch-delete deduplicates overlapping subagents and reje
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('credentialOperations discovers managed & MCP-referenced keys, never leaks secrets, and enforces write-only set/unset', async () => {
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const home = await mkdtemp(join(tmpdir(), 'dpt-creds-'))
+  const secretValue = 'sk-super-secret-value-9999'
+  const store = new Map([['EXISTING_KEY', secretValue]])
+  await writeFile(join(home, '.credentials.yaml'), `version: 1\nrefs:\n  EXISTING_KEY: ${secretValue}\n`, { mode: 0o600 })
+
+  const settings = {
+    describe: () => [{
+      ns: 'mcp-manager',
+      value: {
+        servers: {
+          github: { headers: { Authorization: 'Bearer ${credential:MISSING_MCP_TOKEN}' }, env: { EX: '${credential:EXISTING_KEY}' } },
+        },
+      },
+    }],
+  }
+  const credentials = {
+    describe: async ref => store.has(ref)
+      ? { configured: true, source: 'file', writable: true, masked: 'sk-…9999' }
+      : { configured: false, writable: true },
+    set: async (ref, val) => { store.set(ref, val) },
+    unset: async ref => { store.delete(ref) },
+  }
+  const op = credentialOperations({
+    credentials,
+    profileContext: { home },
+    get: name => name === 'settings' ? settings : undefined,
+  })
+  const signal = new AbortController().signal
+  try {
+    const listed = await op({ action: 'list' }, signal)
+    assert.doesNotMatch(JSON.stringify(listed), /sk-super-secret-value-9999/)
+    assert.equal(listed.credentials.length, 2)
+    // Missing MCP-referenced credential sorts first
+    assert.equal(listed.credentials[0].name, 'MISSING_MCP_TOKEN')
+    assert.equal(listed.credentials[0].configured, false)
+    assert.deepEqual(listed.credentials[0].referencedBy, ['github'])
+    assert.equal(listed.credentials[1].name, 'EXISTING_KEY')
+    assert.equal(listed.credentials[1].masked, 'sk-…9999')
+
+    await assert.rejects(op({ action: 'set', name: 'bad-name', value: 'x' }, signal), { status: 400 })
+    await assert.rejects(op({ action: 'set', name: 'GOOD_NAME', value: 'line1\nline2' }, signal), { status: 400 })
+
+    const updated = await op({ action: 'set', name: 'MISSING_MCP_TOKEN', value: 'tok-abc-1234' }, signal)
+    assert.equal(updated.credential.configured, true)
+    assert.doesNotMatch(JSON.stringify(updated), /tok-abc-1234/)
+
+    await assert.rejects(op({ action: 'unset', name: 'MISSING_MCP_TOKEN', confirm: 'wrong' }, signal), { status: 409 })
+    const removed = await op({ action: 'unset', name: 'MISSING_MCP_TOKEN', confirm: 'MISSING_MCP_TOKEN' }, signal)
+    assert.equal(removed.credential.configured, false)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('jobOperations and scheduleOperations aggregate cross-session tasks and enforce confirmation and conflict checks', async () => {
+  const signal = new AbortController().signal
+  const removedJobs = []
+  const killedJobs = []
+  const jobMap = new Map([
+    ['bash-1', { id: 'bash-1', kind: 'bash', label: 'npm test', owner: 's1', status: 'running', startedAt: 2000, output: { total: 12, earliest: 0 } }],
+    ['bash-2', { id: 'bash-2', kind: 'bash', label: 'build', owner: 's2', status: 'completed', startedAt: 1000, finishedAt: 1500, exitCode: 0, output: { total: 5, earliest: 0 } }],
+    ['sys-1', { id: 'sys-1', kind: 'workflow', label: 'global sync', status: 'failed', startedAt: 1200, detail: 'timeout', output: { total: 0, earliest: 0 } }],
+  ])
+  const jobsOp = jobOperations({
+    sessions: { list: () => [{ header: { id: 's1' } }, { header: { id: 's2' } }] },
+    jobs: {
+      list: caller => [...jobMap.values()].filter(j => (!caller && !j.owner) || (caller && (j.owner === caller || !j.owner))),
+      readAt: (id, from) => ({ chunks: [{ at: from, text: 'hello output' }], lossy: false }),
+      kill: (id, _owner, reason) => { killedJobs.push({ id, reason }); return 'requested' },
+      remove: id => { removedJobs.push(id); jobMap.delete(id) },
+    },
+  })
+
+  const listedJobs = jobsOp({ action: 'list' }, signal)
+  assert.deepEqual(listedJobs.jobs.map(j => j.id), ['bash-1', 'sys-1', 'bash-2'])
+  assert.equal(jobsOp({ action: 'output', id: 'bash-1' }, signal).text, 'hello output')
+  assert.throws(() => jobsOp({ action: 'remove', id: 'bash-1' }, signal), { status: 409 })
+  assert.throws(() => jobsOp({ action: 'kill', id: 'bash-1', confirm: 'wrong' }, signal), { status: 409 })
+  assert.equal(jobsOp({ action: 'kill', id: 'bash-1', confirm: 'bash-1' }, signal).outcome, 'requested')
+  assert.equal(killedJobs[0].id, 'bash-1')
+  jobsOp({ action: 'remove', id: 'bash-2' }, signal)
+  assert.deepEqual(removedJobs, ['bash-2'])
+
+  let scheduleEntry = {
+    id: 'sch-1', kind: 'daily', title: '日报汇总', prompt: '汇总今日进展', time: '09:00', timeZone: 'Asia/Shanghai',
+    scheduledAt: '2026-11-26T01:00:00.000Z', status: 'active', updatedAt: '2026-11-25T10:00:00.000Z',
+    target: { kind: 'session', sessionId: 's1' }, involvedSessionIds: ['s1'],
+  }
+  const scheduleOp = scheduleOperations({
+    schedule: {
+      catalog: async () => [scheduleEntry],
+      history: async () => ({ id: 'sch-1', records: [{ scheduledAt: '2026-11-25T01:00:00.000Z', deliveredAt: '2026-11-25T01:00:02.000Z', targetSessionId: 's1', messageId: 'm1' }], earlierRecordsPruned: false }),
+      run: async () => scheduleEntry,
+      edit: async req => {
+        if (req.expectedUpdatedAt && req.expectedUpdatedAt !== scheduleEntry.updatedAt) return { id: req.id, code: 'schedule_conflict' }
+        if (req.action === 'delete') return { id: req.id, deleted: true }
+        scheduleEntry = { ...scheduleEntry, status: req.patch.active ? 'active' : 'paused', updatedAt: '2026-11-25T11:00:00.000Z' }
+        return scheduleEntry
+      },
+      deleteInactive: async () => ({ deleted: 2 }),
+    },
+  })
+
+  const listedSchedules = await scheduleOp({ action: 'list' }, signal)
+  assert.equal(listedSchedules.schedules.length, 1)
+  assert.equal((await scheduleOp({ action: 'history', id: 'sch-1' }, signal)).records.length, 1)
+  await assert.rejects(scheduleOp({ action: 'toggle', id: 'sch-1', active: false, expectedUpdatedAt: 'stale' }, signal), { status: 409 })
+  const toggled = await scheduleOp({ action: 'toggle', id: 'sch-1', active: false, expectedUpdatedAt: '2026-11-25T10:00:00.000Z' }, signal)
+  assert.equal(toggled.schedule.status, 'paused')
+  assert.equal((await scheduleOp({ action: 'run', id: 'sch-1' }, signal)).schedule.id, 'sch-1')
+  assert.equal((await scheduleOp({ action: 'delete-inactive', confirm: true }, signal)).deleted, 2)
+  await assert.rejects(scheduleOp({ action: 'delete', id: 'sch-1', confirm: 'wrong' }, signal), { status: 409 })
+  assert.equal((await scheduleOp({ action: 'delete', id: 'sch-1', confirm: 'sch-1' }, signal)).deleted, true)
+})
+
+test('instructionOperations discovers AGENTS.md/CLAUDE.md chain, enforces revision checks, and removes recoverably', async () => {
+  const { mkdtemp, mkdir, writeFile, readFile, rm, access } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const root = await mkdtemp(join(tmpdir(), 'dpt-inst-'))
+  const home = join(root, 'dsh-home')
+  const profileDir = join(root, 'profile')
+  const project = join(root, 'repo')
+  const sub = join(project, 'packages', 'app')
+  await mkdir(join(project, '.git'), { recursive: true })
+  await mkdir(sub, { recursive: true })
+  await mkdir(home, { recursive: true })
+  await mkdir(profileDir, { recursive: true })
+  await writeFile(join(project, 'CLAUDE.md'), '# Root guide\n')
+
+  const op = instructionOperations({
+    profileContext: { home, dir: profileDir },
+    workspaceRegistry: { get: id => id === 'ws1' ? { workspaceId: 'ws1', path: sub } : undefined },
+  })
+  const signal = new AbortController().signal
+  try {
+    const listed = await op({ action: 'list', workspaceId: 'ws1' }, signal)
+    const rootClaude = listed.instructions.find(item => item.displayPath === 'CLAUDE.md')
+    const subAgents = listed.instructions.find(item => item.displayPath === 'packages/app/AGENTS.md')
+    const userAgents = listed.instructions.find(item => item.displayPath === '~/.dsh/AGENTS.md')
+    assert.ok(rootClaude?.exists && rootClaude.editable)
+    assert.ok(subAgents && !subAgents.exists && subAgents.editable)
+    assert.ok(userAgents && !userAgents.exists && userAgents.editable)
+
+    // Create new workspace AGENTS.md
+    const created = await op({ action: 'save', workspaceId: 'ws1', id: subAgents.id, revision: null, content: '# Sub guide\n' }, signal)
+    assert.equal(await readFile(join(sub, 'AGENTS.md'), 'utf8'), '# Sub guide\n')
+
+    // Stale revision rejected
+    await assert.rejects(op({ action: 'save', workspaceId: 'ws1', id: subAgents.id, revision: 'stale', content: '# Oops\n' }, signal), { status: 409 })
+
+    // Valid edit succeeds
+    const edited = await op({ action: 'save', workspaceId: 'ws1', id: subAgents.id, revision: created.revision, content: '# Updated sub guide\n' }, signal)
+    assert.equal(await readFile(join(sub, 'AGENTS.md'), 'utf8'), '# Updated sub guide\n')
+
+    // Recoverable removal preserves copy in recovery folder
+    const removed = await op({ action: 'remove', workspaceId: 'ws1', id: subAgents.id, revision: edited.revision, confirm: subAgents.id }, signal)
+    await assert.rejects(access(join(sub, 'AGENTS.md')))
+    assert.equal(await readFile(join(removed.recovery, 'AGENTS.md'), 'utf8'), '# Updated sub guide\n')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('sessionOperations supports full-text content search with cleaned FTS snippets and pin/unpin lifecycle', async () => {
+  const signal = new AbortController().signal
+  let pinned = ['s1']
+  const ctx = {
+    profileContext: { dir: '/tmp' },
+    sessions: { list: () => [], get: () => undefined },
+    agents: { get: () => undefined },
+    workspaceRegistry: {
+      archivedSessionIds: ['s2'],
+      get pinnedSessionIds() { return pinned },
+      list: () => [{ workspaceId: 'ws1', title: 'proj', path: '/work', sessionIds: ['s1', 's2'] }],
+      pinSession: async id => {
+        if (id === 's2') {
+          const err = new Error('archived')
+          err.name = 'WorkspaceArchivedSessionPinError'
+          throw err
+        }
+        pinned = [id, ...pinned.filter(item => item !== id)]
+      },
+      unpinSession: async id => { pinned = pinned.filter(item => item !== id) },
+    },
+    sessionPersistence: {
+      list: async () => [
+        { header: { id: 's1', createdAt: 1000, cwd: '/work' }, sizeBytes: 100, location: { kind: 'jsonl', path: '/tmp/s1/session.jsonl' } },
+        { header: { id: 's2', createdAt: 2000, cwd: '/work' }, sizeBytes: 100, location: { kind: 'jsonl', path: '/tmp/s2/session.jsonl' } },
+      ],
+    },
+    get: name => name === 'sessionQuery' ? {
+      searchSessions: async ({ query }) => ({
+        items: [{
+          header: { id: 's1' },
+          bestMatch: { sessionId: 's1', seq: 3, type: 'user/message', time: 1500, snippet: `命中 \uFDD0${query}\uFDD1 片段` },
+        }],
+        nextCursor: undefined,
+      }),
+    } : undefined,
+  }
+  const op = sessionOperations(ctx)
+  const listed = await op({ action: 'list' }, signal)
+  assert.equal(listed.sessions.find(s => s.id === 's1').pinned, true)
+  assert.equal(listed.sessions.find(s => s.id === 's1').pinnedRank, 0)
+
+  const searched = await op({ action: 'search', query: '关键词' }, signal)
+  assert.equal(searched.hits.length, 1)
+  assert.equal(searched.hits[0].sessionId, 's1')
+  assert.equal(searched.hits[0].snippet, '命中 关键词 片段')
+
+  await assert.rejects(op({ action: 'pin', sessionId: 's2' }, signal), { status: 409 })
+  await op({ action: 'unpin', sessionId: 's1' }, signal)
+  assert.deepEqual(pinned, [])
+  await op({ action: 'pin', sessionId: 's1' }, signal)
+  assert.deepEqual(pinned, ['s1'])
+
+  // When FTS search is disabled (default openAt: never), fallback scans via readSession cleanly
+  const fallbackOp = sessionOperations({
+    ...ctx,
+    get: name => name === 'sessionQuery' ? {
+      searchSessions: async () => {
+        const err = new Error('disabled')
+        err.code = 'SESSION_QUERY_SEARCH_DISABLED'
+        throw err
+      },
+      readSession: async id => ({
+        session: { id },
+        events: id === 's1'
+          ? [
+            { seq: 1, type: 'user/message', time: 1100, data: { source: { kind: 'system' }, content: [{ type: 'text', text: '不应该命中的系统文本' }] } },
+            { seq: 2, type: 'assistant/message', time: 1200, data: { message: { content: [{ type: 'text', text: '这里是隔离测试会话回复内容。' }] } } },
+          ]
+          : [],
+      }),
+    } : undefined,
+  })
+  const fallbackResult = await fallbackOp({ action: 'search', query: '隔离测试会话回复' }, signal)
+  assert.equal(fallbackResult.hits.length, 1)
+  assert.equal(fallbackResult.hits[0].sessionId, 's1')
+  assert.match(fallbackResult.hits[0].snippet, /隔离测试会话回复/)
 })

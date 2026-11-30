@@ -13,6 +13,7 @@ const expectedVersion = process.argv[3]
 const desktop = process.env.DSH_DESKTOP_APP
 const enhanceOnly = process.env.DSH_SMOKE_ENHANCE_ONLY === '1'
 const sessionsOnly = process.env.DSH_SMOKE_SESSIONS_ONLY === '1'
+const dashboardsOnly = process.env.DSH_SMOKE_DASHBOARDS_ONLY === '1'
 const skillDiffOnly = process.env.DSH_SMOKE_SKILL_DIFF_ONLY === '1'
 const screenDirectory = process.env.DSH_SMOKE_SCREENSHOTS
 const playwright = process.env.DSH_PLAYWRIGHT_MODULE ?? 'playwright-core'
@@ -321,6 +322,85 @@ smoke: try {
   if (enhanceOnly) {
     assert.deepEqual(pageErrors, [])
     console.log(`PASS ${process.platform} ${process.arch} @deepseek-ai/dsh ${expectedVersion} ${profile} enhancement integration`)
+    break smoke
+  }
+
+  if (dashboardsOnly) {
+    await button('工具箱').click()
+    const sample = await api('session-analysis', { action: 'summary', timeZone: 'Asia/Singapore' })
+    assert.equal(sample.status, 200, JSON.stringify(sample.value))
+    const session = sample.value.sessions.find(item => item.turns > 0 && item.cwd === sessionWorkspace)
+    assert.ok(session?.workspaceId)
+    const targetSession = mainPanel.locator(`li[data-session-id="${session.sessionId}"]`)
+    const restoredWorkspaceId = session.workspaceId
+    await button('分析', mainPanel).click()
+    await mainPanel.getByRole('heading', { name: '会话统计' }).waitFor()
+    const analytics = await api('session-analysis', { action: 'summary', sessionIds: [session.sessionId], timeZone: 'Asia/Singapore' })
+    assert.equal(analytics.status, 200, JSON.stringify(analytics.value))
+    await mainPanel.locator('.dpt-drawer-facts span').filter({ hasText: /^输入 Token/ }).first().waitFor({ timeout: 10000 }).catch(async error => {
+      throw new Error(`${error.message}\n${await mainPanel.innerText()}\n${pageErrors.join('\n')}`)
+    })
+    await mainPanel.getByRole('combobox', { name: '统计分组' }).selectOption('Workspace')
+    assert.equal(analytics.value.sessionCount, 1)
+    assert.ok(analytics.value.totals.turns > 0)
+    await button('环境', mainPanel).click()
+    await mainPanel.getByRole('heading', { name: 'Agent 预设' }).waitFor()
+    await mainPanel.getByRole('heading', { name: '工作区健康' }).waitFor()
+    const registered = mainPanel.locator('li').filter({ hasText: sessionWorkspace })
+    await button('会话', registered).click()
+    assert.equal(await mainPanel.getByRole('combobox', { name: '工作区', exact: true }).inputValue(), restoredWorkspaceId)
+    const timelineDisclosure = targetSession.locator('.dpt-disclosure')
+    if (await timelineDisclosure.getAttribute('aria-expanded') !== 'true') await timelineDisclosure.click()
+    await button('执行时间线', targetSession).click()
+    const timeline = page.getByRole('dialog', { name: /^执行时间线/ })
+    await timeline.getByRole('button', { name: /user\/message/ }).first().click()
+    await timeline.getByText('工具箱会话验证 A', { exact: true }).first().waitFor()
+    await button('关闭', timeline).click()
+    await button('任务与调度', mainPanel).click()
+    await button('调度日历', mainPanel).click()
+    const calendar = mainPanel.getByRole('region', { name: '调度日历' })
+    await calendar.locator('.dpt-calendar-day').first().waitFor()
+    assert.ok(await calendar.locator('.dpt-calendar-day').count() >= 35)
+    assert.doesNotMatch(await calendar.innerText(), /undefined/)
+    const month = await calendar.locator('.dpt-calendar-tools strong').innerText()
+    await button('下一个', calendar).click()
+    assert.notEqual(await calendar.locator('.dpt-calendar-tools strong').innerText(), month)
+    await button('周', calendar).click()
+    await until(async () => await calendar.locator('.dpt-calendar-day').count() === 7, 'calendar week grid')
+    if (!desktop) {
+      const viewport = page.viewportSize()
+      await page.setViewportSize({ width: 600, height: viewport.height })
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme })
+        await until(() => page.locator('body').evaluate((node, dark) => node.hasAttribute('data-ds-dark-theme') === dark, scheme === 'dark'), `calendar ${scheme}`)
+        assert.ok(await calendar.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+        assert.equal(await calendar.locator('.dpt-calendar-day').count(), 7)
+      }
+      await page.setViewportSize(viewport)
+    }
+    await button('MCP', mainPanel).click()
+    const mcp = await api('mcp', { action: 'list' })
+    assert.equal(mcp.status, 200)
+    assert.ok(Array.isArray(mcp.value.servers))
+    const name = 'dpt-diagnostics'
+    const created = await api('mcp', { action: 'create', name, revision: mcp.value.revision, transport: 'stdio',
+      command: process.execPath, args: [path.join(repo, 'tests/fixtures/stdio.mjs'), 'isolated diagnostic fixture'], cwd })
+    assert.equal(created.status, 200, JSON.stringify(created.value))
+    await button('刷新 MCP', mainPanel).click()
+    const diagnosticRow = mainPanel.locator('li.dpt-row').filter({ has: button(name) })
+    await button(name, diagnosticRow).click()
+    const diagnosticTimeline = diagnosticRow.getByRole('list', { name: 'MCP 诊断时间线' })
+    await diagnosticTimeline.getByText('已停用', { exact: true }).waitFor()
+    await button('测试连接', diagnosticRow).click()
+    await diagnosticTimeline.getByText(/通过 · 工具列表阶段/).waitFor()
+    await button(name, diagnosticRow).click()
+    await diagnosticTimeline.waitFor({ state: 'hidden' })
+    await button(name, diagnosticRow).click()
+    await diagnosticTimeline.getByText('已停用', { exact: true }).waitFor()
+    assert.equal(await diagnosticTimeline.getByText(/通过 · 工具列表阶段/).count(), 0)
+    console.log('PASS session analytics and timeline, environment drill-through, schedule calendar, and MCP diagnostics')
+    assert.deepEqual(pageErrors, [])
+    console.log(`PASS ${process.platform} ${process.arch} @deepseek-ai/dsh ${expectedVersion} ${profile} dashboards`)
     break smoke
   }
 
@@ -681,73 +761,6 @@ smoke: try {
     await button('关闭', recycle).click()
     await parentRow.waitFor()
 
-    const restoredWorkspaceId = await panelBadge.getAttribute('data-workspace-badge')
-    await button('分析', mainPanel).click()
-    await mainPanel.getByRole('heading', { name: '会话统计' }).waitFor()
-    const analytics = await api('session-analysis', { action: 'summary', sessionIds: [sessionId], timeZone: 'Asia/Singapore' })
-    assert.equal(analytics.status, 200, JSON.stringify(analytics.value))
-    await mainPanel.locator('.dpt-drawer-facts span').filter({ hasText: /^输入 Token/ }).first().waitFor({ timeout: 10000 }).catch(async error => {
-      throw new Error(`${error.message}\n${await mainPanel.innerText()}\n${pageErrors.join('\n')}`)
-    })
-    await mainPanel.getByRole('combobox', { name: '统计分组' }).selectOption('Workspace')
-    assert.equal(analytics.value.sessionCount, 1)
-    assert.ok(analytics.value.totals.turns > 0)
-    await button('环境', mainPanel).click()
-    await mainPanel.getByRole('heading', { name: 'Agent 预设' }).waitFor()
-    await mainPanel.getByRole('heading', { name: '工作区健康' }).waitFor()
-    const registered = mainPanel.locator('li').filter({ hasText: sessionWorkspace })
-    await button('会话', registered).click()
-    assert.equal(await mainPanel.getByRole('combobox', { name: '工作区', exact: true }).inputValue(), restoredWorkspaceId)
-    const timelineDisclosure = targetSession.locator('.dpt-disclosure')
-    if (await timelineDisclosure.getAttribute('aria-expanded') !== 'true') await timelineDisclosure.click()
-    await button('执行时间线', targetSession).click()
-    const timeline = page.getByRole('dialog', { name: /^执行时间线/ })
-    await timeline.getByRole('button', { name: /user\/message/ }).first().click()
-    await timeline.getByText('工具箱会话验证 A', { exact: true }).first().waitFor()
-    await button('关闭', timeline).click()
-    await button('任务与调度', mainPanel).click()
-    await button('调度日历', mainPanel).click()
-    const calendar = mainPanel.getByRole('region', { name: '调度日历' })
-    await calendar.locator('.dpt-calendar-day').first().waitFor()
-    assert.ok(await calendar.locator('.dpt-calendar-day').count() >= 35)
-    assert.doesNotMatch(await calendar.innerText(), /undefined/)
-    const month = await calendar.locator('.dpt-calendar-tools strong').innerText()
-    await button('下一个', calendar).click()
-    assert.notEqual(await calendar.locator('.dpt-calendar-tools strong').innerText(), month)
-    await button('周', calendar).click()
-    await until(async () => await calendar.locator('.dpt-calendar-day').count() === 7, 'calendar week grid')
-    if (!desktop) {
-      const viewport = page.viewportSize()
-      await page.setViewportSize({ width: 600, height: viewport.height })
-      for (const scheme of ['light', 'dark']) {
-        await page.emulateMedia({ colorScheme: scheme })
-        await until(() => page.locator('body').evaluate((node, dark) => node.hasAttribute('data-ds-dark-theme') === dark, scheme === 'dark'), `calendar ${scheme}`)
-        assert.ok(await calendar.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
-        assert.equal(await calendar.locator('.dpt-calendar-day').count(), 7)
-      }
-      await page.setViewportSize(viewport)
-    }
-    await button('MCP', mainPanel).click()
-    const mcp = await api('mcp', { action: 'list' })
-    assert.equal(mcp.status, 200)
-    assert.ok(Array.isArray(mcp.value.servers))
-    const name = 'dpt-diagnostics'
-    const created = await api('mcp', { action: 'create', name, revision: mcp.value.revision, transport: 'stdio',
-      command: process.execPath, args: [path.join(repo, 'tests/fixtures/stdio.mjs'), 'isolated diagnostic fixture'], cwd })
-    assert.equal(created.status, 200, JSON.stringify(created.value))
-    await button('刷新 MCP', mainPanel).click()
-    const diagnosticRow = mainPanel.locator('li.dpt-row').filter({ has: button(name) })
-    await button(name, diagnosticRow).click()
-    const diagnosticTimeline = diagnosticRow.getByRole('list', { name: 'MCP 诊断时间线' })
-    await diagnosticTimeline.getByText('已停用', { exact: true }).waitFor()
-    await button('测试连接', diagnosticRow).click()
-    await diagnosticTimeline.getByText(/通过 · 工具列表阶段/).waitFor()
-    await button(name, diagnosticRow).click()
-    await diagnosticTimeline.waitFor({ state: 'hidden' })
-    await button(name, diagnosticRow).click()
-    await diagnosticTimeline.getByText('已停用', { exact: true }).waitFor()
-    assert.equal(await diagnosticTimeline.getByText(/通过 · 工具列表阶段/).count(), 0)
-    console.log('PASS session analytics and timeline, environment drill-through, schedule calendar, and MCP diagnostics')
     assert.deepEqual(pageErrors, [])
     console.log(`PASS ${process.platform} ${process.arch} @deepseek-ai/dsh ${expectedVersion} ${profile} session recovery and workspace re-add`)
     break smoke

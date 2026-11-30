@@ -10,6 +10,20 @@ window.__ModuleLoader__.load({
       en: {
         defaultWorkspace: 'Default workspace', ungrouped: 'Ungrouped', untitled: 'Untitled session', sessionId: 'Session ID',
         workspaceDeleted: 'Workspace deleted', workspaceMissing: 'No registered workspace matches the working directory.',
+        workspaceReadd: 'Re-add original workspace', workspaceReadded: 'Workspace added: {title}',
+        recycleBin: 'Session recycle bin', recycleLoading: 'Loading deleted sessions…', recycleEmpty: 'No deleted sessions.',
+        recycleBatch: 'Deletion batch · {time}', recycleUnknownBatch: 'Deletion batch {id}', recycleCount: '{count} session records',
+        recycleRestore: 'Restore', recycleRestoreSession: 'Restore {title}', recycleRestoreBatch: 'Restore batch',
+        recycleRestored: 'Restored {count} session records.', recycleRestoring: 'Restoring deleted sessions…', recycleSubagents: 'Includes {count} linked subagent sessions.',
+        recycleRefreshFailed: 'Sessions restored. Refresh the session list to show them.', retry: 'Retry',
+        skillUpdate: 'Update available', skillDiff: 'View update differences', skillCompare: 'Compare with installed Skill',
+        skillDiffTitle: 'Skill differences · {name}', skillDiffLoading: 'Comparing Skill files…',
+        skillUnknownProvenance: 'The installed version is unknown. This compares the current local files with the selected repository version.',
+        skillLocalChanges: 'Local changes since installation', skillUpstreamChanges: 'Upstream changes since installation',
+        skillCompareFiles: 'Changes from local to upstream', skillNoFileChanges: 'The files match.',
+        skillAdded: 'Added', skillModified: 'Modified', skillRemoved: 'Removed', skillLocal: 'Local', skillUpstream: 'Upstream',
+        skillDiffTruncated: 'The SKILL.md preview is truncated.', skillDiffUnavailable: 'The SKILL.md text preview is unavailable.',
+        skillFilesTruncated: 'Only the first part of this file list is shown.',
         delete: 'Delete session', deleteTitle: 'Delete “{title}”?', confirm: 'Confirm deletion',
         cancel: 'Cancel', close: 'Close', checking: 'Checking session status…', deleting: 'Deleting session…',
         missing: 'This session is no longer available.', blocked: 'This session cannot be deleted.',
@@ -26,6 +40,20 @@ window.__ModuleLoader__.load({
       zh: {
         defaultWorkspace: '默认工作区', ungrouped: '未分组', untitled: '未命名会话', sessionId: '会话 ID',
         workspaceDeleted: '工作区已删除', workspaceMissing: '工作目录没有对应的已登记工作区。',
+        workspaceReadd: '重新添加原工作区', workspaceReadded: '已添加工作区「{title}」',
+        recycleBin: '会话回收站', recycleLoading: '正在读取已删除的会话…', recycleEmpty: '回收站里没有会话。',
+        recycleBatch: '删除批次 · {time}', recycleUnknownBatch: '删除批次 {id}', recycleCount: '{count} 条会话记录',
+        recycleRestore: '恢复', recycleRestoreSession: '恢复 {title}', recycleRestoreBatch: '恢复整批',
+        recycleRestored: '已恢复 {count} 条会话记录。', recycleRestoring: '正在恢复已删除的会话…', recycleSubagents: '包含 {count} 条关联子 Agent 会话。',
+        recycleRefreshFailed: '会话已恢复。请刷新会话列表查看。', retry: '重试',
+        skillUpdate: '有上游更新', skillDiff: '查看更新差异', skillCompare: '与已安装版本比较',
+        skillDiffTitle: 'Skill 差异 · {name}', skillDiffLoading: '正在比较 Skill 文件…',
+        skillUnknownProvenance: '已安装版本的来源版本未知。这里比较当前本地文件和选定的仓库版本。',
+        skillLocalChanges: '安装后的本地改动', skillUpstreamChanges: '安装后的上游改动',
+        skillCompareFiles: '从本地到上游的文件差异', skillNoFileChanges: '文件内容一致。',
+        skillAdded: '新增', skillModified: '修改', skillRemoved: '移除', skillLocal: '本地', skillUpstream: '上游',
+        skillDiffTruncated: 'SKILL.md 预览只显示部分内容。', skillDiffUnavailable: '无法预览 SKILL.md 文本。',
+        skillFilesTruncated: '文件列表只显示前一部分。',
         delete: '删除会话', deleteTitle: '删除「{title}」？', confirm: '确认删除会话',
         cancel: '取消', close: '关闭', checking: '正在核对会话状态…', deleting: '正在删除会话…',
         missing: '目标会话不存在或已被移除。', blocked: '当前会话无法删除。',
@@ -543,6 +571,17 @@ window.__ModuleLoader__.load({
 }
 .dpt-modal::backdrop { background: var(--dsw-alias-bg-mask-1, rgb(0 0 0 / 24%)); }
 .dpt-review { width: min(700px, calc(100vw - 32px)); }
+.dpt-recovery-batch { display: grid; gap: 6px; min-width: 0; padding: 10px 0; border-top: .5px solid var(--dpt-line); }
+.dpt-recovery-batch h3 { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.dpt-recovery-items li { align-items: center; padding-block: 4px; }
+.dpt-recovery-title { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.dpt-skill-diff-files { padding-block: 4px; overflow-wrap: anywhere; }
+.dpt-skill-diff { max-height: 280px; }
+.dpt-skill-diff span { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dpt-skill-diff [data-diff='+'] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 18%, transparent); }
+.dpt-skill-diff [data-diff='-'] { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 18%, transparent); }
+.dpt-skill-diff-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 10px; }
+.dpt-skill-diff-sides > section { min-width: 0; }
 .dpt-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 .dpt-confirm-list { display: grid; gap: 8px; }
 .dpt-confirm-list > section { padding: 8px 10px; border-radius: var(--dsw-radius-sm, 8px); background: var(--dpt-module); }
@@ -968,7 +1007,7 @@ window.__ModuleLoader__.load({
 
     function SessionRow({
       row, id, title, workspaces, isArchived, isPinned, matchSnippet, subagents, totalBytes, navigation,
-      onArchived, onPinned, onDeleted, notify, disclosure, selectable, workspaceColors, t,
+      onArchived, onPinned, onDeleted, onWorkspaceReadded, notify, disclosure, selectable, workspaceColors, t,
     }) {
       const [status, run, dismiss] = useAction()
       const [removal, setRemoval] = useState(false)
@@ -1094,7 +1133,12 @@ window.__ModuleLoader__.load({
           button(subagents.length > 0 ? `关联删除（${subagents.length + 1}）` : '删除', () => setRemoval(true), {
             icon: 'trash', className: 'dpt-danger', disabled: status.busy || !row.deletable, title: deleteHint,
           }))),
-      row.orphanWorkspace && muted(t('workspaceMissing')),
+      row.orphanWorkspace && h('div', { className: 'dpt-drawer-bar' },
+        muted(t('workspaceMissing')),
+        button(t('workspaceReadd'), () => run(async () => {
+          const result = await request('workspaces', { action: 'readd', sessionId: id })
+          await onWorkspaceReadded(result.title)
+        }), { icon: 'folder-plus', disabled: status.busy, 'aria-busy': status.busy })),
       row.cwd && h(PathLine, { value: row.cwd }),
       subagents.length > 0 && h('div', { className: 'dpt-drawer-split' },
         h('div', { className: 'dpt-drawer-bar' },
@@ -1124,6 +1168,93 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    function SessionRecycleBin({ t, close, refresh, notify }) {
+      const [batches, setBatches] = useState(null)
+      const [loadError, setLoadError] = useState('')
+      const [result, setResult] = useState(null)
+      const [status, run, dismiss] = useAction()
+
+      async function load(signal) {
+        setLoadError('')
+        try {
+          const data = await request('sessions', { action: 'recovery-list' }, signal)
+          if (!signal?.aborted) setBatches(data.batches)
+        } catch (error) {
+          if (!signal?.aborted) setLoadError(error.message)
+        }
+      }
+      useEffect(() => {
+        const controller = new AbortController()
+        void load(controller.signal)
+        return () => controller.abort()
+      }, [])
+
+      function restore(batchId, sessionId) {
+        return run(async () => {
+          setResult(null)
+          const restored = await request('sessions', sessionId
+            ? { action: 'restore', batchId, sessionId, confirm: sessionId }
+            : { action: 'batch-restore', batchId, confirm: true })
+          const message = t('recycleRestored', { count: restored.restoredIds.length })
+          setResult({ message, warnings: restored.metadataWarnings?.map(item => item.message) ?? [] })
+          notify(message)
+          await load()
+          try { await refresh() } catch {
+            setResult(previous => ({ ...previous, warnings: [...previous.warnings, t('recycleRefreshFailed')] }))
+          }
+        })
+      }
+
+      return h(Modal, { title: t('recycleBin'), close, closeLabel: t('close'), busy: status.busy, review: true },
+        h('div', { className: 'dpt-edit' },
+          feedback(status.error ? status.message : '', true, dismiss),
+          status.busy && h('div', { role: 'status', 'aria-live': 'polite' }, t('recycleRestoring')),
+          result && h('div', { role: 'status' }, result.message, [...new Set(result.warnings)].map(warning =>
+            h('div', { key: warning }, muted(warning)))),
+          loadError && h('div', { className: 'dpt-drawer-bar' }, h('span', { role: 'alert' }, loadError),
+            button(t('retry'), () => load(), { icon: 'refresh-cw', disabled: status.busy })),
+          !loadError && (!batches || !batches.length) && muted(t(batches ? 'recycleEmpty' : 'recycleLoading')),
+          batches?.map(batch => {
+            const { batchId, deletedAt, rootSessionIds, items, restoreReason, batchRestoreReason } = batch
+            const children = new Map()
+            for (const item of items) {
+              if (!item.parentSessionId) continue
+              const list = children.get(item.parentSessionId) ?? []
+              list.push(item.id)
+              children.set(item.parentSessionId, list)
+            }
+            const groupItems = rootId => {
+              const ids = new Set([rootId])
+              for (const id of ids) for (const childId of children.get(id) ?? []) ids.add(childId)
+              return items.filter(item => ids.has(item.id))
+            }
+            const roots = rootSessionIds.map(rootSessionId => ({
+              item: items.find(item => item.id === rootSessionId),
+              group: { rootSessionId, items: groupItems(rootSessionId) },
+            })).filter(entry => entry.item)
+            const disabled = status.busy || !!restoreReason || !!loadError
+            const batchInvalid = !!batchRestoreReason || roots.some(({ item }) => item.restoreReason)
+            return h('section', { className: 'dpt-recovery-batch', key: batchId },
+              h('div', { className: 'dpt-drawer-bar' },
+                h('div', null, h('h3', null, deletedAt ? t('recycleBatch', { time: new Date(deletedAt).toLocaleString() })
+                  : t('recycleUnknownBatch', { id: batchId })), items.length > 0 && muted(t('recycleCount', { count: items.length }))),
+                roots.length > 1 && button(t('recycleRestoreBatch'), () => restore(batchId), { icon: 'archive-restore', disabled: disabled || batchInvalid })),
+              (restoreReason || batchRestoreReason) && muted(restoreReason || batchRestoreReason),
+              h('ul', { className: 'dpt-file-list dpt-recovery-items' }, roots.map(({ item, group }) => {
+                const count = Math.max(0, group.items.length - 1)
+                const groupReason = item.restoreReason
+                const groupDisabled = disabled || !!groupReason
+                return h('li', { key: item.id }, h('div', { className: 'dpt-recovery-title' },
+                  h('strong', null, item.title || item.id), item.title && code(item.id),
+                  item.cwd && muted(item.cwd), count > 0 && muted(t('recycleSubagents', { count })),
+                  groupReason && h('span', { role: 'alert' }, groupReason)),
+                button(t('recycleRestore'), () => restore(batchId, item.id), {
+                  icon: 'archive-restore', disabled: groupDisabled, 'aria-label': t('recycleRestoreSession', { title: item.title || item.id }),
+                }))
+              })))
+          })))
+    }
+
     function SessionPanel({ sessionList, workspaceList, navigation, refresh, host, toast, t }) {
       const [query, search] = useState('')
       const [searchScope, setSearchScope] = useState('title')
@@ -1133,6 +1264,7 @@ window.__ModuleLoader__.load({
       const [sortBy, setSortBy] = useState('recent')
       const [selectedIds, setSelectedIds] = useState(() => new Set())
       const [batchRemoval, setBatchRemoval] = useState(false)
+      const [recycleOpen, setRecycleOpen] = useState(false)
       const [refreshing, setRefreshing] = useState(false)
       const [status, run, dismiss] = useAction()
       const lastClickedIndex = useRef(-1)
@@ -1430,7 +1562,9 @@ window.__ModuleLoader__.load({
             iconButton('刷新会话', 'refresh-cw', silentRefresh, {
               iconClass: (refreshing || hostSessions.reloading || contentSearch.loading) ? 'dpt-spin' : '',
               disabled: refreshing, 'aria-busy': refreshing,
-            }))),
+            }),
+            iconButton(t('recycleBin'), 'trash', () => setRecycleOpen(true), { disabled: host.info?.sessionDelete === false }))),
+        recycleOpen && h(SessionRecycleBin, { t, close: () => setRecycleOpen(false), refresh: silentRefresh, notify: toast.show }),
         rows.length === 0
           ? empty(usingContentSearch && contentSearch.loading
             ? '正在检索会话正文…'
@@ -1447,6 +1581,10 @@ window.__ModuleLoader__.load({
               onArchived: message => { toast.show(message); void hostSessions.reload() },
               onPinned: message => { toast.show(message); void silentRefresh() },
               onDeleted: handleDeleted,
+              onWorkspaceReadded: title => {
+                toast.show(t('workspaceReadded', { title }))
+                return silentRefresh()
+              },
             })),
             scroller.sentinel),
         selectedRows.length > 0 && h('div', { className: 'dpt-floating-batch', role: 'region', 'aria-label': '会话批量操作' },
@@ -2124,8 +2262,77 @@ window.__ModuleLoader__.load({
             primary('导入', undefined, { type: 'submit', icon: 'folder-plus', disabled: status.busy, 'aria-busy': status.busy }))))
     }
 
-    function SkillRow({ row, scope, disclosure, refresh, removed, notify }) {
+    function skillTextDiff(local, upstream) {
+      const before = local.split('\n')
+      const after = upstream.split('\n')
+      const columns = after.length + 1
+      if (before.length + after.length > 2000 || (before.length + 1) * columns > 250_000) return null
+      const lengths = new Uint16Array((before.length + 1) * columns)
+      for (let i = before.length - 1; i >= 0; i--) {
+        for (let j = after.length - 1; j >= 0; j--) {
+          const offset = i * columns + j
+          lengths[offset] = before[i] === after[j] ? lengths[offset + columns + 1] + 1
+            : Math.max(lengths[offset + columns], lengths[offset + 1])
+        }
+      }
+      const lines = []
+      let i = 0
+      let j = 0
+      while (i < before.length || j < after.length) {
+        if (i < before.length && j < after.length && before[i] === after[j]) {
+          lines.push({ prefix: ' ', text: before[i++] })
+          j++
+        } else if (i < before.length && (j === after.length || lengths[(i + 1) * columns + j] >= lengths[i * columns + j + 1])) {
+          lines.push({ prefix: '-', text: before[i++] })
+        } else {
+          lines.push({ prefix: '+', text: after[j++] })
+        }
+      }
+      return lines
+    }
+
+    function SkillComparison({ t, name, scope, candidate, close }) {
+      const [result, setResult] = useState(null)
+      const [error, setError] = useState('')
+      useEffect(() => {
+        const controller = new AbortController()
+        request('skills', { ...scope, ...candidate, action: 'repository-update-preview', name }, controller.signal).then(
+          value => { if (!controller.signal.aborted) setResult(value) },
+          failure => { if (!controller.signal.aborted) setError(failure.message) },
+        )
+        return () => controller.abort()
+      }, [])
+      const markdown = result?.markdown
+      const lines = React.useMemo(() => markdown?.local != null && markdown.upstream != null && markdown.local !== markdown.upstream
+        ? skillTextDiff(markdown.local, markdown.upstream) : null, [markdown])
+      const changeLabels = { added: t('skillAdded'), modified: t('skillModified'), removed: t('skillRemoved') }
+      const files = changes => changes.length ? h('ul', { className: 'dpt-file-list dpt-scroll-box dpt-skill-diff-files' }, changes.map(change =>
+        h('li', { key: change.path }, code(change.path), h('span', null, changeLabels[change.kind])))) : muted(t('skillNoFileChanges'))
+      return h(Modal, { title: t('skillDiffTitle', { name }), close, closeLabel: t('close'), review: true },
+        h('div', { className: 'dpt-edit' },
+          error ? h('div', { role: 'alert' }, error) : !result ? h('div', { role: 'status' }, muted(t('skillDiffLoading'))) : h(React.Fragment, null,
+            result.repository.provenance === 'unknown' ? muted(t('skillUnknownProvenance')) : h('div', { className: 'dpt-drawer-facts' },
+              h('span', null, t('skillLocal'), code(result.repository.installedCommit?.slice(0, 12))),
+              h('span', null, t('skillUpstream'), code(result.repository.upstreamCommit?.slice(0, 12)))),
+            h('strong', null, t('skillCompareFiles')),
+            files(result.changes),
+            result.changesTruncated?.changes && muted(t('skillFilesTruncated')),
+            [[t('skillLocalChanges'), result.localChanges, result.changesTruncated?.localChanges], [t('skillUpstreamChanges'), result.upstreamChanges, result.changesTruncated?.upstreamChanges]]
+              .map(([label, changes, truncated]) => changes?.length > 0 && h('details', { key: label },
+                h('summary', null, `${label} (${changes.length})`), files(changes), truncated && muted(t('skillFilesTruncated')))),
+            markdown?.truncated && muted(t('skillDiffTruncated')),
+            (markdown?.local == null || markdown.upstream == null) && muted(t('skillDiffUnavailable')),
+            lines ? h('pre', { className: 'dpt-mono dpt-skill-diff', dir: 'ltr', 'aria-label': 'SKILL.md' }, lines.map(({ prefix, text }, index) =>
+              h('span', { key: index, 'data-diff': prefix }, `${prefix} ${text}\n`)))
+              : markdown?.local != null && markdown.upstream != null && markdown.local !== markdown.upstream && h('div', { className: 'dpt-skill-diff-sides' },
+                [[t('skillLocal'), markdown.local], [t('skillUpstream'), markdown.upstream]].map(([label, text]) =>
+                  h('section', { key: label }, h('strong', null, `SKILL.md · ${label}`), h('pre', { className: 'dpt-mono', dir: 'ltr' }, text)))))))
+    }
+
+    function SkillRow({ row, scope, disclosure, refresh, removed, notify, t }) {
       const [preview, setPreview] = useState(null)
+      const [comparing, setComparing] = useState(false)
+      const updateAvailable = row.repository?.status === 'update-available'
       const [startInEdit, setStartInEdit] = useState(false)
       const [removal, setRemoval] = useState(false)
       const [optimisticPerm, setOptimisticPerm] = useState(null)
@@ -2167,7 +2374,8 @@ window.__ModuleLoader__.load({
         })
       }
 
-      const restrictionChips = (!modelChecked || !userChecked) && h(React.Fragment, null,
+      const chips = h(React.Fragment, null,
+        updateAvailable && pill(t('skillUpdate'), 'info'),
         !modelChecked && pill('模型停用', 'attention'),
         !userChecked && pill('手动停用'))
 
@@ -2176,7 +2384,7 @@ window.__ModuleLoader__.load({
         row.editable && iconButton(`快速编辑 ${row.name}`, 'square-pen', () => openMode(true), { className: 'dpt-row-icon-btn', iconSize: 13, title: '编辑内容与权限', disabled: status.busy }))
 
       return h(DisclosureRow, {
-        title: row.name, chips: restrictionChips, detail: row.description,
+        title: row.name, chips, detail: row.description,
         badge: row.editable ? '可编辑' : '只读', tone: row.editable ? 'ready' : 'idle',
         quickActions, ...disclosure,
       },
@@ -2199,6 +2407,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dpt-actions' },
           !preview && button('预览', () => openMode(false), { icon: 'eye', disabled: status.busy, 'aria-label': `预览 ${row.name}` }),
           !preview && row.editable && button('编辑', () => openMode(true), { icon: 'square-pen', disabled: status.busy }),
+          updateAvailable && button(t('skillDiff'), () => setComparing(true), { icon: 'git-branch', disabled: status.busy }),
           row.editable && button('移除', () => run(async () => {
             const current = await load()
             setStartInEdit(false); setPreview(current); setRemoval(true)
@@ -2212,6 +2421,7 @@ window.__ModuleLoader__.load({
           setPreview(null); setStartInEdit(false); notify('Skill 已更新'); await refresh()
         },
       })),
+      comparing && h(SkillComparison, { t, name: row.name, scope, close: () => setComparing(false) }),
       preview && removal && h(Confirm, {
         title: `移除 ${row.name}`, label: '移除 Skill',
         removed: [`DSH 扫描目录中的 ${row.name}`],
@@ -2223,8 +2433,9 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function RepositorySkill({ repository, skill, scope, destination, installed, onInstall }) {
+    function RepositorySkill({ repository, skill, scope, destination, installed, onInstall, t }) {
       const [preview, setPreview] = useState('')
+      const [comparing, setComparing] = useState(false)
       const [status, run, dismiss] = useAction()
       const selection = { ...scope, repositoryId: repository.id, commit: repository.commit, skillId: skill.id }
       return h('li', { className: 'dpt-repo-skill' },
@@ -2236,16 +2447,18 @@ window.__ModuleLoader__.load({
               const result = await request('skills', { ...selection, action: 'repository-preview' })
               setPreview(result.markdown)
             }), { icon: preview ? 'x' : 'eye', disabled: status.busy, 'aria-label': preview ? '关闭预览' : `预览 Skill ${skill.name}` }),
+            installed && button(t('skillCompare'), () => setComparing(true), { icon: 'git-branch', disabled: status.busy }),
             button('安装', () => run(async () => {
               const result = await request('skills', { ...selection, action: 'repository-install', destination })
               await onInstall(result.name)
             }), { icon: 'download', disabled: installed || status.busy, 'aria-busy': status.busy, 'aria-label': `安装 ${skill.name}` }))),
         muted(skill.description),
         preview && h('pre', { className: 'dpt-mono', dir: 'ltr' }, preview),
-        feedback(status.error ? status.message : '', true, dismiss))
+        feedback(status.error ? status.message : '', true, dismiss),
+        comparing && h(SkillComparison, { t, name: skill.name, scope, candidate: selection, close: () => setComparing(false) }))
     }
 
-    function RepositoryRow({ repository, scope, destination, installed, disclosure, query, installFilter = 'all', update, remove, onInstall, notify }) {
+    function RepositoryRow({ repository, scope, destination, installed, disclosure, query, installFilter = 'all', update, remove, onInstall, notify, t }) {
       const [removal, setRemoval] = useState(false)
       const [status, run, dismiss] = useAction()
       const skills = repository.skills.filter(skill => {
@@ -2271,7 +2484,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dpt-actions' },
           button('刷新仓库', () => run(async () => {
             const result = await request('skills', { action: 'repository-refresh', repositoryId: repository.id })
-            update(result.repository)
+            await update(result.repository)
             notify('仓库已同步更新')
           }), { icon: 'refresh-cw', disabled: status.busy, 'aria-busy': status.busy }),
           button('移除仓库', () => setRemoval(true), { icon: 'trash', className: 'dpt-danger', disabled: status.busy }))),
@@ -2280,7 +2493,7 @@ window.__ModuleLoader__.load({
       skills.length ? h('ul', { className: `dpt-repo-skills${visibleSkills.length > 10 ? ' dpt-repo-scroll' : ''}`, 'aria-label': '仓库 Skill' },
         visibleSkills.map(skill => h(RepositorySkill, {
           key: `${repository.commit}:${skill.id}:${destination}`, repository,
-          skill, scope, destination, installed: installed.has(skill.name), onInstall,
+          skill, scope, destination, installed: installed.get(skill.name), onInstall, t,
         })),
         scroller.sentinel) :
         muted(hasRepoFilter ? '仓库中没有符合筛选条件的 Skill。' : '仓库中未发现 Skill。'),
@@ -2289,12 +2502,12 @@ window.__ModuleLoader__.load({
         removed: ['工具箱中的来源记录与下载缓存'], preserved: ['已安装的 Skill 和 GitHub 仓库'],
         close: () => setRemoval(false), confirm: async () => {
           await request('skills', { action: 'repository-remove', repositoryId: repository.id, confirm: repository.id })
-          remove(repository.id)
+          await remove(repository.id)
         },
       }))
     }
 
-    function SkillRepositoryPanel({ scope, installedRows, onInstall, onRemove, notify }) {
+    function SkillRepositoryPanel({ scope, installedRows, onInstall, onRemove, refreshInstalled, notify, t }) {
       const [repositories, setRepositories] = useState(null)
       const [url, setUrl] = useState('')
       const [query, search] = useState('')
@@ -2312,7 +2525,7 @@ window.__ModuleLoader__.load({
         )
         return () => abort.abort()
       }, [])
-      const installed = new Set(installedRows?.map(skill => skill.name))
+      const installed = new Map(installedRows?.map(skill => [skill.name, skill]))
       const hasRepoFilter = Boolean(query.trim()) || installFilter !== 'all'
       async function add() {
         const { repository } = await request('skills', { action: 'repository-add', url: url.trim() })
@@ -2341,12 +2554,16 @@ window.__ModuleLoader__.load({
             hasRepoFilter && button('重置筛选', () => { search(''); setInstallFilter('all') }, { icon: 'x', iconSize: 13 })),
           h('ul', { className: 'dpt-card' }, repositories.map(repository => h(RepositoryRow, {
             key: repository.id,
-            repository, query, installFilter, scope, destination, installed, notify,
+            repository, query, installFilter, scope, destination, installed, notify, t,
             disclosure: disclosure(repository.id, added === repository.id),
-            update: refreshed => setRepositories(previous => previous.map(item => item.id === refreshed.id ? refreshed : item)),
-            remove: id => {
+            update: async refreshed => {
+              setRepositories(previous => previous.map(item => item.id === refreshed.id ? refreshed : item))
+              await refreshInstalled()
+            },
+            remove: async id => {
               setRepositories(previous => previous.filter(item => item.id !== id))
               onRemove()
+              await refreshInstalled()
             },
             onInstall,
           })))),
@@ -2494,7 +2711,7 @@ window.__ModuleLoader__.load({
         : empty(rows ? '当前作用域没有可管理的指令文件。' : error ? '指令文件暂不可用。' : '正在扫描指令文件…'))
     }
 
-    function SkillsPanel({ workspaceList, sessionList, navigation, host, toast }) {
+    function SkillsPanel({ workspaceList, sessionList, navigation, host, toast, t }) {
       const main = Object.values(sessionList.byId).find(item => item.retainedBy?.mainView > 0)
       const current = workspaceList.items.find(item => item.sessionIds.includes(main?.id) || item.path === main?.cwd)
       const [override, setWorkspace] = useState(null)
@@ -2596,7 +2813,8 @@ window.__ModuleLoader__.load({
             primary('导入 Skill', () => setImporting(true), { icon: 'folder-plus', disabled: !rows || importing }))),
         instructionsOpen && h(InstructionsPanel, { key: workspace, workspaceId: workspace, notify: toast.show }),
         library && h(SkillRepositoryPanel, {
-          key: workspace, scope, installedRows: rows, notify: toast.show,
+          key: workspace, scope, installedRows: rows, notify: toast.show, t,
+          refreshInstalled: () => refresh(),
           onInstall: async name => { toast.show(`已从仓库安装 ${name}`); await refresh() },
           onRemove: () => toast.show('仓库已移除，已安装的 Skill 已保留'),
         }),
@@ -2609,7 +2827,7 @@ window.__ModuleLoader__.load({
         shown.length ? h('ul', { className: 'dpt-card' }, [...groups].map(([title, group]) =>
           h(React.Fragment, { key: title }, groups.size > 1 && h('li', { className: 'dpt-subhead' }, title),
             group.map(row => h(SkillRow, {
-              key: `${workspace}:${main?.id}:${row.name}`, row, scope, notify: toast.show,
+              key: `${workspace}:${main?.id}:${row.name}`, row, scope, notify: toast.show, t,
               refresh: () => refresh(),
               disclosure: disclosure(row.name),
               removed: value => toast.show(h(React.Fragment, null,
@@ -3000,7 +3218,7 @@ window.__ModuleLoader__.load({
             button(label, () => select(id), { key: id, icon, className: 'dpt-tab', 'aria-pressed': tab === id }))),
         tab === 'sessions' ? h(SessionPanel, { sessionList, workspaceList, navigation, refresh, host, toast, t })
           : tab === 'mcp' ? h(McpPanel, { host, toast })
-            : tab === 'skills' ? h(SkillsPanel, { sessionList, workspaceList, navigation, host, toast })
+            : tab === 'skills' ? h(SkillsPanel, { sessionList, workspaceList, navigation, host, toast, t })
               : h(TasksPanel, { sessionList, navigation, host, toast }),
         toast.node)
       const stylesheet = h('style', null, css)

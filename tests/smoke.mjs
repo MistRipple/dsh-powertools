@@ -13,6 +13,7 @@ const expectedVersion = process.argv[3]
 const desktop = process.env.DSH_DESKTOP_APP
 const enhanceOnly = process.env.DSH_SMOKE_ENHANCE_ONLY === '1'
 const sessionsOnly = process.env.DSH_SMOKE_SESSIONS_ONLY === '1'
+const skillDiffOnly = process.env.DSH_SMOKE_SKILL_DIFF_ONLY === '1'
 const screenDirectory = process.env.DSH_SMOKE_SCREENSHOTS
 const playwright = process.env.DSH_PLAYWRIGHT_MODULE ?? 'playwright-core'
 assert(cli && expectedVersion, 'Usage: node tests/smoke.mjs <DSH cli .mjs> <version>')
@@ -170,6 +171,54 @@ smoke: try {
     version: manifest.version, profilePath: path.join(home, 'profiles', profile, 'cordis.patch.yml'),
     sessionDelete: true, sessionSearch: true, mcp: true, credentials: true, skills: true, instructions: true, jobs: true, schedule: true, enhance: true,
   })
+  if (skillDiffOnly) {
+    const catalog = path.join(home, 'profiles', profile, 'powertools-skill-repositories')
+    const skillName = 'dpt-upstream-test'
+    const skillId = 'test-skill'
+    const repositoryId = 'test-repository'
+    const repoName = 'fixture/skills'
+    const writeSnapshot = async (revision, body) => {
+      const snapshot = `checkout-${revision.repeat(6)}`
+      const source = path.join(catalog, snapshot, 'source', skillName)
+      await mkdir(source, { recursive: true })
+      await writeFile(path.join(source, 'SKILL.md'), `---\nname: ${skillName}\ndescription: Skill comparison fixture\n---\n${body}\n`)
+      await writeFile(path.join(source, 'reference.txt'), revision)
+      await writeFile(path.join(catalog, 'repositories.json'), JSON.stringify([{
+        id: repositoryId, name: repoName, url: `https://github.com/${repoName}`, checkedAt: Date.now(),
+        snapshot, commit: revision.repeat(40), skills: [{ id: skillId, relative: skillName, name: skillName, description: 'Skill comparison fixture' }],
+      }]))
+    }
+    await writeSnapshot('a', 'Original markdown')
+    await button('工具箱').click()
+    await button('Skill', mainPanel).click()
+    await button('仓库管理', mainPanel).click()
+    const repoRow = mainPanel.locator('.dpt-row').filter({ has: button(repoName) })
+    await button(repoName, repoRow).click()
+    await mainPanel.getByLabel('仓库 Skill 安装位置').selectOption('personal')
+    await button(`安装 ${skillName}`, repoRow).click()
+    const installedRow = mainPanel.locator('.dpt-row').filter({ has: button(skillName) })
+    await installedRow.waitFor()
+    const localPath = path.join(home, 'skills', skillName, 'SKILL.md')
+    const initialText = await readFile(localPath, 'utf8')
+    const editedText = initialText.replace('Original markdown', 'Edited local markdown')
+    await writeFile(localPath, editedText)
+    await writeSnapshot('b', 'Updated upstream markdown')
+    await button('刷新 Skill', mainPanel).click()
+    await installedRow.getByText('有上游更新').waitFor()
+    await button(skillName, installedRow).click()
+    await button('查看更新差异', installedRow).click()
+    const diff = page.getByRole('dialog', { name: `Skill 差异 · ${skillName}` })
+    await diff.locator('[data-diff="-"]').getByText(/Edited local markdown/).waitFor()
+    await diff.locator('[data-diff="+"]').getByText(/Updated upstream markdown/).waitFor()
+    await diff.getByText('reference.txt', { exact: true }).first().waitFor()
+    await diff.getByText('安装后的本地改动 (1)', { exact: true }).waitFor()
+    await screenshot('skill-update-diff')
+    assert.equal(await readFile(localPath, 'utf8'), editedText)
+    await button('关闭', diff).click()
+    assert.deepEqual(pageErrors, [])
+    console.log(`PASS ${expectedVersion} Skill update detection and read-only diff UI`)
+    break smoke
+  }
   const checkDraft = expected => until(async () => (await composer.innerText()).trim() === expected, `draft ${expected}`)
   await composer.fill('整理季度销售数据，保留原始文件。\n输出按地区汇总。')
   async function checkEnhanceButton(control) {
@@ -603,10 +652,35 @@ smoke: try {
     await orphanBadge.waitFor()
     await workspaceFilter.selectOption({ label: '未分组' })
     await targetSession.waitFor({ state: 'hidden' })
+    await workspaceFilter.selectOption('all')
+    await targetSession.waitFor()
+    if (await targetSession.locator('.dpt-disclosure').getAttribute('aria-expanded') !== 'true') {
+      await targetSession.locator('.dpt-disclosure').click()
+    }
+    await button('重新添加原工作区', targetSession).click()
+    await orphanBadge.waitFor({ state: 'hidden' })
+    await panelBadge.waitFor()
+    assert.notEqual(await panelBadge.getAttribute('data-workspace-badge'), originalWorkspaceId)
+    assert.equal(await button('重新添加原工作区', targetSession).count(), 0)
     assert.equal((await api('sessions', { action: 'list' })).value.sessions.some(row => row.id === sessionId), true)
     assert.equal(await readFile(path.join(sessionWorkspace, 'untouched.txt'), 'utf8'), 'keep this workspace file\n')
+
+    await button('会话回收站', mainPanel).click()
+    const recycle = page.getByRole('dialog', { name: '会话回收站' })
+    const cascadeBatch = recycle.locator('.dpt-recovery-batch').filter({ hasText: 'dpt-cascade-parent' })
+    await cascadeBatch.getByText('包含 2 条关联子 Agent 会话。').waitFor()
+    await screenshot('session-recycle-bin')
+    await cascadeBatch.getByRole('button', { name: /^恢复 / }).click()
+    await recycle.getByRole('status').getByText('已恢复 3 条会话记录。').waitFor()
+    await cascadeBatch.waitFor({ state: 'detached' })
+    for (const dir of [cascadeParentDir, cascadeSub1Dir, cascadeSub2Dir]) await access(path.join(dir, artifactFileName))
+    await button('恢复整批', recycle).click()
+    await recycle.getByText('回收站里没有会话。').waitFor()
+    for (const dir of bulkDirs) await access(path.join(dir, artifactFileName))
+    await button('关闭', recycle).click()
+    await parentRow.waitFor()
     assert.deepEqual(pageErrors, [])
-    console.log(`PASS ${process.platform} ${process.arch} @deepseek-ai/dsh ${expectedVersion} ${profile} session integration and orphan labels after workspace removal`)
+    console.log(`PASS ${process.platform} ${process.arch} @deepseek-ai/dsh ${expectedVersion} ${profile} session recovery and workspace re-add`)
     break smoke
   }
 

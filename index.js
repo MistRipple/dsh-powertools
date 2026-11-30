@@ -3,6 +3,7 @@ import { mcpAction, mcpList } from './lib/mcp.js'
 import { skillOperations } from './lib/skills.js'
 import { enhanceDraft, extractEnhanceContext } from './lib/enhance.js'
 import { sessionOperations } from './lib/sessions.js'
+import { workspaceOperations } from './lib/workspaces.js'
 import { credentialOperations } from './lib/credentials.js'
 import { jobOperations, scheduleOperations } from './lib/tasks.js'
 import { instructionOperations } from './lib/instructions.js'
@@ -37,6 +38,7 @@ export function apply(ctx) {
     }, `dsh-powertools ${group}`))
   }
   feature('sessions', ['sessionPersistence', 'sessions', 'agents', 'workspaceRegistry', 'profileContext'], sessionOperations)
+  feature('workspaces', ['sessionPersistence', 'sessions', 'workspaceRegistry'], workspaceOperations)
   feature('mcp', ['mcpManager', 'settings'], child => (body, signal) => body.action === 'list'
     ? mcpList(child.mcpManager, child.settings)
     : mcpAction(child.mcpManager, child.settings, body, signal))

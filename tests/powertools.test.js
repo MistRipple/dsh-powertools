@@ -71,10 +71,25 @@ test('MCP list never returns configured secrets and inherited entries refuse mut
       value: { servers: { user: entry, inherited: entry } }, base: { servers: { inherited: entry } }, user: { servers: { user: entry } } }],
     mutate: () => assert.fail('must not mutate'),
   }
-  const manager = { list: () => ['user', 'inherited', 'plugin'].map(name => ({ name, configured: true, status: { state: 'connected' } })) }
+  const manager = {
+    list: () => [
+      { name: 'user', configured: true, status: { state: 'reconnecting', attempt: 2, maxAttempts: 5, nextRetryAtMs: 1000, lastError: secret } },
+      { name: 'inherited', configured: true, status: { state: 'waiting-authorization', reason: 'expired', lastError: secret },
+        authorization: { phase: 'waiting-browser', authorizationUrl: secret } },
+      { name: 'plugin', configured: true, status: { state: 'connected', toolCount: 3, connectedAt: 2000 } },
+    ],
+    probe: async () => ({ ok: false, stage: 'list', durationMs: 10, closeConfirmed: false, cleanupError: secret, message: secret }),
+  }
   const list = mcpList(manager, settings)
   assert.doesNotMatch(JSON.stringify(list), /secret-fixture|\/private\/setup|TOKEN/)
   assert.deepEqual(list.servers.map(row => [row.source, row.editable]), [['user', true], ['inherited', false], ['plugin', false]])
+  assert.deepEqual(list.servers[0].diagnostics, { state: 'reconnecting', attempt: 2, maxAttempts: 5, nextRetryAtMs: 1000 })
+  assert.deepEqual(list.servers[1].diagnostics.authorization, { phase: 'waiting-browser', hasError: false })
+  assert.equal(list.servers[2].diagnostics.connectedAt, 2000)
+  const probe = await mcpAction(manager, settings, { action: 'probe', name: 'user' })
+  assert.deepEqual(probe.cleanup, { failed: true, closeConfirmed: false })
+  assert.equal(probe.stage, 'list')
+  assert.doesNotMatch(JSON.stringify(probe), /secret-fixture/)
   await assert.rejects(mcpAction(manager, settings, { action: 'remove', name: 'inherited', revision: 11 }), { status: 409 })
   await assert.rejects(mcpAction(manager, settings, { action: 'disable', name: 'user', revision: 10 }), { status: 409 })
 })

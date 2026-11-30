@@ -7,6 +7,8 @@ import { workspaceOperations } from './lib/workspaces.js'
 import { credentialOperations } from './lib/credentials.js'
 import { jobOperations, scheduleOperations } from './lib/tasks.js'
 import { instructionOperations } from './lib/instructions.js'
+import { sessionAnalyticsOperations } from './lib/session-analytics.js'
+import { environmentOperations } from './lib/environment.js'
 import manifest from './package.json' with { type: 'json' }
 
 export const name = 'dsh-powertools'
@@ -39,6 +41,8 @@ export function apply(ctx) {
   }
   feature('sessions', ['sessionPersistence', 'sessions', 'agents', 'workspaceRegistry', 'profileContext'], sessionOperations)
   feature('workspaces', ['sessionPersistence', 'sessions', 'workspaceRegistry'], workspaceOperations)
+  feature('session-analysis', ['sessionQuery', 'workspaceRegistry'], sessionAnalyticsOperations)
+  feature('environment', ['agentPresets', 'sessionPersistence', 'workspaceRegistry', 'sessions', 'agents'], environmentOperations)
   feature('mcp', ['mcpManager', 'settings'], child => (body, signal) => body.action === 'list'
     ? mcpList(child.mcpManager, child.settings)
     : mcpAction(child.mcpManager, child.settings, body, signal))
@@ -66,6 +70,7 @@ export function apply(ctx) {
           version: manifest.version, profilePath: ctx.get('profileContext')?.patchPath,
           sessionDelete: handlers.has('sessions'),
           sessionSearch: Boolean(ctx.get('sessionQuery')),
+          sessionAnalysis: handlers.has('session-analysis'), environment: handlers.has('environment'),
           mcp: handlers.has('mcp'), credentials: handlers.has('credentials'),
           skills: handlers.has('skills'), instructions: handlers.has('instructions'),
           jobs: handlers.has('jobs'), schedule: handlers.has('schedule'),

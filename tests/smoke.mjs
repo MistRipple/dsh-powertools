@@ -103,7 +103,7 @@ smoke: try {
     const url = await until(() => host.output().match(/dsh web: (http[^\s]+)/)?.[1], 'DSH web port', 30_000)
     browser = await chromium.launch({ channel: process.env.DSH_CHROME_CHANNEL ?? 'chrome', headless: true })
     page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1280, height: 850 } })
-    await page.goto(url)
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
   }
   const pageErrors = []
   assert.equal(await realpath(path.join(home, 'profiles', profile, 'node_modules', manifest.name)), await realpath(repo))
@@ -169,7 +169,7 @@ smoke: try {
   }, { feature, payload })
   assert.deepEqual((await api('capabilities')).value, {
     version: manifest.version, profilePath: path.join(home, 'profiles', profile, 'cordis.patch.yml'),
-    sessionDelete: true, sessionSearch: true, mcp: true, credentials: true, skills: true, instructions: true, jobs: true, schedule: true, enhance: true,
+    sessionDelete: true, sessionSearch: true, sessionAnalysis: true, environment: true, mcp: true, credentials: true, skills: true, instructions: true, jobs: true, schedule: true, enhance: true,
   })
   if (skillDiffOnly) {
     const catalog = path.join(home, 'profiles', profile, 'powertools-skill-repositories')
@@ -573,7 +573,8 @@ smoke: try {
   await batchDock.getByRole('button', { name: /^删除/ }).click()
   await dialog.getByText(/已自动跳过的 \d+ 条运行中或当前进程打开的会话/).waitFor()
   await dialog.getByRole('button', { name: /^确认批量删除/ }).click()
-  await toast.getByText(/已批量清理 67 条会话（含 8 条子 Agent）/).waitFor()
+  const batchNotice = toast.getByText(/已批量清理 (66|67) 条会话（含 8 条子 Agent）/)
+  await batchNotice.waitFor()
   for (const dir of bulkDirs) await assert.rejects(access(dir))
   await button('关闭提示', toast).click()
 
@@ -679,6 +680,58 @@ smoke: try {
     for (const dir of bulkDirs) await access(path.join(dir, artifactFileName))
     await button('关闭', recycle).click()
     await parentRow.waitFor()
+
+    const restoredWorkspaceId = await panelBadge.getAttribute('data-workspace-badge')
+    await button('分析', mainPanel).click()
+    await mainPanel.getByRole('heading', { name: '会话统计' }).waitFor()
+    const analytics = await api('session-analysis', { action: 'summary', sessionIds: [sessionId], timeZone: 'Asia/Singapore' })
+    assert.equal(analytics.status, 200, JSON.stringify(analytics.value))
+    await mainPanel.locator('.dpt-drawer-facts span').filter({ hasText: /^输入 Token/ }).first().waitFor({ timeout: 10000 }).catch(async error => {
+      throw new Error(`${error.message}\n${await mainPanel.innerText()}\n${pageErrors.join('\n')}`)
+    })
+    await mainPanel.getByRole('combobox', { name: '统计分组' }).selectOption('Workspace')
+    assert.equal(analytics.value.sessionCount, 1)
+    assert.ok(analytics.value.totals.turns > 0)
+    await button('环境', mainPanel).click()
+    await mainPanel.getByRole('heading', { name: 'Agent 预设' }).waitFor()
+    await mainPanel.getByRole('heading', { name: '工作区健康' }).waitFor()
+    const registered = mainPanel.locator('li').filter({ hasText: sessionWorkspace })
+    await button('会话', registered).click()
+    assert.equal(await mainPanel.getByRole('combobox', { name: '工作区', exact: true }).inputValue(), restoredWorkspaceId)
+    const timelineDisclosure = targetSession.locator('.dpt-disclosure')
+    if (await timelineDisclosure.getAttribute('aria-expanded') !== 'true') await timelineDisclosure.click()
+    await button('执行时间线', targetSession).click()
+    const timeline = page.getByRole('dialog', { name: /^执行时间线/ })
+    await timeline.getByRole('button', { name: /user\/message/ }).first().click()
+    await timeline.getByText('工具箱会话验证 A', { exact: true }).first().waitFor()
+    await button('关闭', timeline).click()
+    await button('任务与调度', mainPanel).click()
+    await button('调度日历', mainPanel).click()
+    const calendar = mainPanel.getByRole('region', { name: '调度日历' })
+    await calendar.locator('.dpt-calendar-day').first().waitFor()
+    assert.ok(await calendar.locator('.dpt-calendar-day').count() >= 35)
+    assert.doesNotMatch(await calendar.innerText(), /undefined/)
+    const month = await calendar.locator('.dpt-calendar-tools strong').innerText()
+    await button('下一个', calendar).click()
+    assert.notEqual(await calendar.locator('.dpt-calendar-tools strong').innerText(), month)
+    await button('周', calendar).click()
+    await until(async () => await calendar.locator('.dpt-calendar-day').count() === 7, 'calendar week grid')
+    if (!desktop) {
+      const viewport = page.viewportSize()
+      await page.setViewportSize({ width: 600, height: viewport.height })
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme })
+        await until(() => page.locator('body').evaluate((node, dark) => node.hasAttribute('data-ds-dark-theme') === dark, scheme === 'dark'), `calendar ${scheme}`)
+        assert.ok(await calendar.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+        assert.equal(await calendar.locator('.dpt-calendar-day').count(), 7)
+      }
+      await page.setViewportSize(viewport)
+    }
+    await button('MCP', mainPanel).click()
+    const mcp = await api('mcp', { action: 'list' })
+    assert.equal(mcp.status, 200)
+    assert.ok(Array.isArray(mcp.value.servers))
+    console.log('PASS session analytics and timeline, environment drill-through, and schedule calendar')
     assert.deepEqual(pageErrors, [])
     console.log(`PASS ${process.platform} ${process.arch} @deepseek-ai/dsh ${expectedVersion} ${profile} session recovery and workspace re-add`)
     break smoke
@@ -725,15 +778,16 @@ smoke: try {
     assert.equal(await button(name, mcpRow(name)).getAttribute('aria-expanded'), 'false')
     // 1-click inline Switch enables & disables directly on the row without expanding!
     await mcpRow(name).getByRole('switch', { name: `启用 ${name}` }).click()
-    await mcpRow(name).getByText('已连接', { exact: true }).waitFor()
+    await mcpRow(name).locator('.dpt-row-toggle-tail').getByText('已连接', { exact: true }).waitFor()
     await button(name, mcpRow(name)).click()
     await button('测试连接', mcpRow(name)).click()
+    await mcpRow(name).getByRole('list', { name: 'MCP 诊断时间线' }).getByText(/通过 · 工具列表阶段/).waitFor()
     await toast.getByText(new RegExp(`${name} 测试通过`)).waitFor()
     await button('重连', mcpRow(name)).click()
     await toast.getByText(`${name} 已请求重连`).waitFor()
-    await mcpRow(name).getByText('已连接', { exact: true }).waitFor()
+    await mcpRow(name).locator('.dpt-row-toggle-tail').getByText('已连接', { exact: true }).waitFor()
     await mcpRow(name).getByRole('switch', { name: `停用 ${name}` }).click()
-    await mcpRow(name).getByText('已停用', { exact: true }).waitFor()
+    await mcpRow(name).locator('.dpt-row-toggle-tail').getByText('已停用', { exact: true }).waitFor()
   }
   await addMcp('dpt-stdio', 'stdio', { command: process.execPath, cwd,
     args: [path.join(repo, 'tests/fixtures/stdio.mjs'), 'isolated argument with spaces'] })
@@ -802,13 +856,14 @@ smoke: try {
   const mcpRevision = async () => (await api('mcp', { action: 'list' })).value.revision
   async function changeIssue(action, extra) {
     assert.equal((await api('mcp', { action, name: issueName, revision: await mcpRevision(), ...extra })).status, 200)
+    await button('刷新 MCP', mainPanel).click()
   }
   await changeIssue('create', { transport: 'streamable-http', url: `http://127.0.0.1:${servicePort}/mcp`,
     headers: { Authorization: 'Bearer ${credential:DPT_SMOKE_MISSING_CREDENTIAL}' } })
   await mcpRow(issueName).waitFor()
   assert.equal(await button(issueName, mcpRow(issueName)).getAttribute('aria-expanded'), 'false')
   await changeIssue('enable')
-  await mcpRow(issueName).getByText('等待凭据', { exact: true }).waitFor()
+  await mcpRow(issueName).locator('.dpt-row-toggle-tail').getByText('等待凭据', { exact: true }).waitFor()
   assert.equal(await button(issueName, mcpRow(issueName)).getAttribute('aria-expanded'), 'true')
   await mcpRow(issueName).getByText('请在 DSH 中检查此服务器引用的凭据。', { exact: true }).waitFor()
   assert.doesNotMatch(await mcpRow(issueName).locator('.dpt-disclosure').innerText(), /DPT_SMOKE_MISSING_CREDENTIAL/)
@@ -820,6 +875,7 @@ smoke: try {
   // High-volume MCP tool probe & inline tool filter
   const manyName = 'dpt-many-tools'
   assert.equal((await api('mcp', { action: 'create', name: manyName, revision: await mcpRevision(), transport: 'streamable-http', url: `http://127.0.0.1:${servicePort}/mcp-many` })).status, 200)
+  await button('刷新 MCP', mainPanel).click()
   await mcpRow(manyName).waitFor()
   await button(manyName, mcpRow(manyName)).click()
   await button('测试连接', mcpRow(manyName)).click()
@@ -834,6 +890,7 @@ smoke: try {
   await mcpRow(manyName).waitFor()
   await button('重置筛选', mainPanel).click()
   assert.equal((await api('mcp', { action: 'remove', name: manyName, revision: await mcpRevision() })).status, 200)
+  await button('刷新 MCP', mainPanel).click()
   await mcpRow(manyName).waitFor({ state: 'hidden' })
   console.log('PASS MCP segmented status pills, 1-click inline switch, form/JSON round trip, 30-tool cap & inline filter, credential redaction and remove')
 

@@ -563,6 +563,8 @@ window.__ModuleLoader__.load({
   background: var(--dpt-entry); color: var(--dsw-alias-label-primary);
 }
 .dpt-file-list { list-style: none; display: grid; gap: 4px; padding: 0; margin: 0; }
+.dpt-timeline-text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.dpt-analysis-list li { flex-wrap: wrap; align-items: center; overflow-wrap: anywhere; }
 .dpt-file-list li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--dpt-muted); }
 .dpt-modal {
   width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
@@ -1012,6 +1014,7 @@ window.__ModuleLoader__.load({
       const [status, run, dismiss] = useAction()
       const [removal, setRemoval] = useState(false)
       const [showAllSubagents, setShowAllSubagents] = useState(false)
+      const [timelineOpen, setTimelineOpen] = useState(false)
       async function archive() {
         await run(async () => {
           try {
@@ -1130,6 +1133,7 @@ window.__ModuleLoader__.load({
           button('复制 Markdown', () => exportMarkdown('copy'), { icon: 'copy', disabled: status.busy }),
           button('下载 .md', () => exportMarkdown('download'), { icon: 'download', disabled: status.busy }),
           button('ZIP', exportZip, { icon: 'download', disabled: status.busy, title: '下载 DSH 原始会话 ZIP 归档' }),
+          button('执行时间线', () => setTimelineOpen(true), { icon: 'clock', disabled: status.busy }),
           button(subagents.length > 0 ? `关联删除（${subagents.length + 1}）` : '删除', () => setRemoval(true), {
             icon: 'trash', className: 'dpt-danger', disabled: status.busy || !row.deletable, title: deleteHint,
           }))),
@@ -1154,6 +1158,7 @@ window.__ModuleLoader__.load({
             ].filter(Boolean).join(' · ') || '已落盘'))))),
       !row.deletable && row.deleteReason && muted(row.deleteReason),
       feedback(status.error ? status.message : '', true, dismiss),
+      timelineOpen && h(SessionExecutionTimeline, { sessionId: id, title, navigation, close: () => setTimelineOpen(false) }),
       removal && h(Confirm, {
         title: `删除 ${title}`,
         label: subagents.length > 0 ? `确认关联删除（${subagents.length + 1} 条）` : '确认删除会话',
@@ -1166,6 +1171,182 @@ window.__ModuleLoader__.load({
           await onDeleted(result)
         },
       }))
+    }
+
+    function analysisNumber(value) {
+      return Number.isFinite(value) ? value.toLocaleString() : '—'
+    }
+
+    function analysisDuration(value) {
+      if (!Number.isFinite(value)) return '—'
+      if (value < 1000) return `${Math.round(value)} ms`
+      const seconds = value / 1000
+      if (seconds < 60) return `${seconds.toFixed(1)} s`
+      return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`
+    }
+
+    function AnalysisGroup({ title, items, value }) {
+      return h(PanelSection, { title, summary: `${items.length} 组` },
+        h('ul', { className: 'dpt-card' }, items.slice(0, 12).map(item => h('li', { className: 'dpt-row', key: item.key },
+          h('div', { className: 'dpt-row-main' },
+            h('div', { className: 'dpt-row-label' },
+              h('span', { className: 'dpt-row-title' }, h('strong', null, item.label ?? item.key)),
+              h('span', { className: 'dpt-row-meta' },
+                h('span', { className: 'dpt-muted' }, `${analysisNumber(item.sessions)} 个会话 · ${analysisNumber(item.turns)} 轮`),
+                h('span', { className: 'dpt-muted' }, `输入 ${analysisNumber(item.inputTokens)} · 输出 ${analysisNumber(item.outputTokens)} Token`))),
+            h('div', { className: 'dpt-row-end' }, h('span', { className: 'dpt-pill' }, `${analysisDuration(item.elapsedMs)}`)))))))
+    }
+
+    function SessionExecutionTimeline({ sessionId, title, navigation, close }) {
+      const [state, setState] = useState({ loading: true, events: [] })
+      const [expanded, setExpanded] = useState(new Set())
+      const [details, setDetails] = useState(new Map())
+      const [visibleCount, setVisibleCount] = useState(100)
+      const controllerRef = useRef(null)
+      useEffect(() => {
+        const controller = new AbortController()
+        controllerRef.current = controller
+        request('session-analysis', { action: 'timeline', sessionId }, controller.signal).then(result => {
+          if (!controller.signal.aborted) setState({ loading: false, ...result })
+        }).catch(error => {
+          if (!controller.signal.aborted) setState({ loading: false, error: error.message, events: [] })
+        })
+        return () => controller.abort()
+      }, [sessionId])
+      async function toggle(event) {
+        const next = new Set(expanded)
+        if (next.has(event.seq)) next.delete(event.seq)
+        else next.add(event.seq)
+        setExpanded(next)
+        if (next.has(event.seq) && (!details.has(event.seq) || details.get(event.seq)?.error) && Number.isInteger(event.seq)) {
+          setDetails(previous => new Map(previous).set(event.seq, null))
+          const signal = controllerRef.current?.signal
+          try {
+            const result = await request('session-analysis', { action: 'event', sessionId, seq: event.seq }, signal)
+            if (!signal?.aborted) setDetails(previous => new Map(previous).set(event.seq, result))
+          } catch (error) {
+            if (!signal?.aborted) setDetails(previous => new Map(previous).set(event.seq, { error: error.message }))
+          }
+        }
+      }
+      function lineageRow(item) {
+        return h('li', { key: item.sessionId },
+          h('span', null, item.origin === 'subagent' ? '子 Agent' : item.parentSessionId ? 'Fork' : '会话', ' ', code(item.sessionId)),
+          Number.isFinite(item.elapsedMs) && muted(analysisDuration(item.elapsedMs)),
+          button('打开会话', () => { close(); navigation.openSession(item.sessionId) }, { className: 'dpt-row-btn', 'aria-label': `打开会话 ${item.sessionId}` }))
+      }
+      const ancestors = state.lineage?.ancestors ?? []
+      const descendants = state.lineage?.descendants ?? []
+      return h(Modal, { title: `执行时间线 · ${title || sessionId}`, close, closeLabel: '关闭', review: true },
+        h('div', { className: 'dpt-edit' },
+          state.error && feedback(state.error, true),
+          state.loading && h('p', { role: 'status' }, '正在读取执行时间线…'),
+          !state.loading && !state.error && h(React.Fragment, null,
+            state.inheritedEventCount > 0 && muted(`此会话继承了 ${state.inheritedEventCount} 条分支事件，这些事件不计入统计。`),
+            state.truncated && muted('时间线显示最近 5,000 条事件。'),
+            (ancestors.length > 0 || descendants.length > 0 || state.lineage?.complete === false) && h('details', { className: 'dpt-card dpt-drawer dpt-edit' },
+              h('summary', null, `关联会话 · ${ancestors.length} 个上游 · ${descendants.length} 个下游`),
+              state.lineage.complete === false && muted('部分上游会话已不可用。'),
+              state.lineage.truncated && muted('仅显示前 128 条下游会话。'),
+              ancestors.length > 0 && h('ul', { className: 'dpt-file-list dpt-analysis-list', 'aria-label': '上游会话' }, ancestors.map(lineageRow)),
+              descendants.length > 0 && h('ul', { className: 'dpt-file-list dpt-analysis-list', 'aria-label': '下游会话' }, descendants.map(lineageRow))),
+            visibleCount < state.events.length && button('加载更早的事件', () => setVisibleCount(count => count + 100)),
+            state.events.length === 0 ? muted('没有可用的事件记录。') : h('ul', { className: 'dpt-card' }, state.events.slice(-visibleCount).map(event => {
+              const open = expanded.has(event.seq)
+              const eventDetail = details.get(event.seq)
+              return h('li', { className: 'dpt-row', key: `${event.seq}:${event.type}` },
+                h('button', { type: 'button', className: 'dpt-disclosure', 'aria-expanded': open, onClick: () => toggle(event) },
+                  h('span', { className: 'dpt-indicator', 'data-tone': event.type.includes('error') ? 'attention' : 'info' }),
+                  h('span', { className: 'dpt-row-label' },
+                    h('span', { className: 'dpt-row-title' }, h('strong', null, event.type), event.seq < state.inheritedEventCount && pill('继承')),
+                    h('span', { className: 'dpt-muted' }, event.time ? new Date(event.time).toLocaleString() : '时间未知')),
+                  h('span', { className: 'dpt-row-end' }, h('span', { className: 'dpt-mono' }, `#${event.seq}`), h('span', { className: 'dpt-chevron' }, h(IconChevronRightOutlineRegular, { size: 16 })))),
+                open && h('div', { className: 'dpt-drawer' }, [
+                  eventDetail?.target?.message?.blocks?.map((block, index) => h('div', { key: index }, h('span', { className: 'dpt-label' }, block.type === 'reasoning' ? '推理' : '文本'), h('p', { className: 'dpt-timeline-text', dir: 'auto' }, block.text))),
+                  event.tool && h('div', { className: 'dpt-drawer-facts' }, h('span', null, '工具', code(event.tool.name || event.tool.callId)), event.tool.error && pill('错误', 'attention')),
+                  event.usage && h('div', { className: 'dpt-drawer-facts' }, h('span', null, `输入 ${analysisNumber(event.usage.inputTokens)}`), h('span', null, `输出 ${analysisNumber(event.usage.outputTokens)}`), h('span', null, `推理 ${analysisNumber(event.usage.reasoningTokens)}`)),
+                  event.request && h('div', { className: 'dpt-drawer-facts' }, h('span', null, event.request.provider || 'Provider 未知'), h('span', null, event.request.model || '模型未知')),
+                  event.retry && pill('未提交的模型尝试', 'attention'),
+                  eventDetail?.error && feedback(eventDetail.error, true),
+                   !eventDetail && h('p', { role: 'status' }, '正在读取事件详情…'),
+                   event.reason && muted(`结束原因 ${event.reason}`),
+                  eventDetail?.trace && h('div', { className: 'dpt-drawer-facts' }, [
+                    eventDetail.trace.replacedBy !== null && h('span', null, `被事件 #${eventDetail.trace.replacedBy} 替换`),
+                    eventDetail.trace.sourceEventSeqs?.length > 0 && h('span', null, `来源事件 ${eventDetail.trace.sourceEventSeqs.join(', ')}`),
+                  ]),
+                ])
+              )
+            })))))
+    }
+
+    function SessionAnalysisPanel({ sessionList, navigation }) {
+      const [state, setState] = useState({ loading: true })
+      const [selected, setSelected] = useState(null)
+      const [filters, setFilters] = useState({})
+      const [timeRange, setTimeRange] = useState('all')
+      const [revision, setRevision] = useState(0)
+      const [rankBy, setRankBy] = useState('tokens')
+      const [groupBy, setGroupBy] = useState('Date')
+      const refresh = () => setRevision(value => value + 1)
+      useEffect(() => {
+        const controller = new AbortController()
+        setState(previous => ({ ...previous, loading: true, error: '' }))
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+        const start = new Date()
+        start.setDate(start.getDate() - (Number(timeRange) - 1))
+        const dateFrom = timeRange === 'all' ? undefined : `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`
+        request('session-analysis', { action: 'summary', limit: 200, timeZone, dateFrom, ...filters }, controller.signal).then(result => {
+          if (!controller.signal.aborted) setState({ loading: false, ...result })
+        }).catch(error => {
+          if (!controller.signal.aborted) setState(previous => ({ ...previous, loading: false, error: error.message }))
+        })
+        return () => controller.abort()
+      }, [filters, revision, timeRange])
+      const total = state.totals ?? {}
+      const filter = (label, key, choices) => pick(label, filters[key] ?? '', value => setFilters(previous => ({ ...previous, [key]: value })), [
+        option('', label), ...(choices ?? []).map(item => option(item.key, item.key === 'unknown' ? '未知' : item.label)),
+      ])
+      const fields = [
+        ['输入 Token', total.inputTokens], ['输出 Token', total.outputTokens], ['推理 Token', total.reasoningTokens],
+        ['缓存读取 Token', total.cacheReadTokens], ['缓存写入 Token', total.cacheWriteTokens], ['记录的 Token 总量', total.totalTokens],
+        ['会话', state.sessionCount], ['轮次', total.turns], ['步骤', total.steps],
+        ['工具调用', total.toolCalls], ['工具成功', total.toolSuccesses], ['工具错误', total.toolErrors], ['轮次错误', total.turnErrors],
+      ]
+      const rankValue = item => rankBy === 'errors' ? item.toolErrors + item.turnErrors
+        : rankBy === 'duration' ? item.elapsedMs ?? -1 : item.usage.totalTokens ?? -1
+      const sessionTitle = item => sessionList.byId?.[item.sessionId]?.displayTitle || sessionList.byId?.[item.sessionId]?.title || item.sessionId
+      const ranked = [...(state.sessions ?? [])].filter(item => rankValue(item) > (rankBy === 'errors' ? 0 : -1))
+        .sort((a, b) => rankValue(b) - rankValue(a)).slice(0, 12)
+      const settledTools = total.toolSuccesses + total.toolErrors
+      return h('div', { className: 'dpt-panel' },
+        h(PanelSection, { title: '会话统计', toolbar: h('div', { className: 'dpt-bar' },
+          pick('时间范围', timeRange, value => { setTimeRange(value); setFilters(previous => ({ ...previous, date: '' })) }, [option('all', '不限时间'), option('7', '最近 7 天'), option('30', '最近 30 天'), option('90', '最近 90 天')]),
+          filter('全部日期', 'date', state.options?.dates), filter('全部工作区', 'workspaceId', state.options?.workspaces),
+          filter('全部 Provider', 'provider', state.options?.providers), filter('全部模型', 'model', state.options?.models),
+          iconButton('刷新会话统计', 'refresh-cw', refresh, { disabled: state.loading, iconClass: state.loading ? 'dpt-spin' : '' })) },
+        state.loading && h('p', { role: 'status' }, '正在读取会话分析…'),
+        state.error && feedback(state.error, true),
+        state.totals && h('div', { className: 'dpt-card dpt-empty dpt-edit', 'aria-busy': state.loading },
+          h('div', { className: 'dpt-drawer-facts' }, fields.map(([label, value]) => h('span', { key: label }, label, h('strong', null, analysisNumber(value))))),
+          h('div', { className: 'dpt-drawer-facts' },
+            h('span', null, '会话总时长', h('strong', null, analysisDuration(total.elapsedMs))),
+            h('span', null, '平均会话时长', h('strong', null, analysisDuration(total.averageElapsedMs))),
+            h('span', null, '平均轮次耗时', h('strong', null, analysisDuration(total.averageTurnMs))),
+            h('span', null, '最长步骤', h('strong', null, analysisDuration(total.longestStepMs))),
+            h('span', null, '已返回工具调用成功率', h('strong', null, settledTools > 0 ? `${(total.toolSuccesses / settledTools * 100).toFixed(1)}%` : '—'))),
+          muted(`已读取 ${state.scannedCount} 个会话。${state.truncated ? '统计限最近 200 个会话。' : ''}${state.partialCount ? `其中 ${state.partialCount} 个会话仅统计前 5,000 条事件。` : ''}${state.unavailableCount ? `有 ${state.unavailableCount} 个会话的日志暂不可用。` : ''}Token 按请求归属。跨模型会话会出现在多个分组，时长与工具调用按会话统计。`))),
+        state.totals && h(PanelSection, { title: '分组', toolbar: pick('统计分组', groupBy, setGroupBy, [option('Date', '按日期'), option('Workspace', '按工作区'), option('Provider', '按 Provider'), option('Model', '按模型')]) },
+          h(AnalysisGroup, { title: '分组明细', items: state[`by${groupBy}`] ?? [] })),
+        state.totals && h(PanelSection, { title: '会话排行', toolbar: pick('排行指标', rankBy, setRankBy, [option('tokens', '记录的 Token 总量'), option('duration', '会话时长'), option('errors', '异常次数')]) },
+          ranked.length ? h('ul', { className: 'dpt-card dpt-empty dpt-file-list dpt-analysis-list' }, ranked.map(item => h('li', { key: item.sessionId },
+            h('span', { dir: 'auto' }, sessionTitle(item)),
+            button('执行时间线', () => setSelected(item), { className: 'dpt-row-btn', icon: 'clock', 'aria-label': `执行时间线 ${sessionTitle(item)}` }),
+            h('strong', null, rankBy === 'duration' ? analysisDuration(rankValue(item)) : analysisNumber(rankValue(item))))))
+            : empty('当前指标没有可排行的记录。')),
+        state.toolRanking?.length > 0 && h(PanelSection, { title: '工具调用排行' },
+          h('ul', { className: 'dpt-card dpt-empty dpt-file-list dpt-analysis-list' }, state.toolRanking.map(tool => h('li', { key: tool.name }, code(tool.name),
+            h('span', null, `${tool.calls} 次调用 · ${tool.errors} 次错误`))))),
+        selected && h(SessionExecutionTimeline, { sessionId: selected.sessionId, title: sessionTitle(selected), navigation, close: () => setSelected(null) }))
     }
 
     function SessionRecycleBin({ t, close, refresh, notify }) {
@@ -1255,11 +1436,12 @@ window.__ModuleLoader__.load({
           })))
     }
 
-    function SessionPanel({ sessionList, workspaceList, navigation, refresh, host, toast, t }) {
+    function SessionPanel({ sessionList, workspaceList, navigation, refresh, host, toast, t, initialWorkspace = 'all' }) {
       const [query, search] = useState('')
       const [searchScope, setSearchScope] = useState('title')
       const [contentSearch, setContentSearch] = useState({ loading: false, query: '', hits: null, error: '' })
-      const [workspace, selectWorkspace] = useState('all')
+      const [workspace, selectWorkspace] = useState(initialWorkspace)
+       useEffect(() => { selectWorkspace(initialWorkspace) }, [initialWorkspace])
       const [viewMode, setViewMode] = useState('active')
       const [sortBy, setSortBy] = useState('recent')
       const [selectedIds, setSelectedIds] = useState(() => new Set())
@@ -1640,6 +1822,13 @@ window.__ModuleLoader__.load({
       'waiting-authorization': '请在 DSH 的连接账号界面完成授权。',
       closed: '服务器连接已关闭。可以尝试重新连接。',
     }
+    const mcpAuthPhases = {
+      starting: '授权启动中', 'waiting-browser': '等待浏览器授权', exchanging: '交换授权信息中',
+      committing: '保存授权中', authorized: '已授权', cancelled: '授权已取消', failed: '授权失败',
+    }
+    const mcpAuthReasons = { missing: '缺少授权', expired: '授权已过期', binding: '授权绑定失效', rejected: '授权被拒绝', scope: '授权范围不足' }
+    const mcpFailureReasons = { 'gave-up': '重试次数已用尽', 'reconnect-disabled': '自动重连已停用', 'unclosed-generation': '旧连接未完成清理', load: '加载失败', cleanup: '清理失败' }
+    const mcpProbeStages = { connect: '连接阶段', list: '工具列表阶段' }
 
     const mcpFields = ['command', 'args', 'cwd', 'env', 'url', 'headers']
     const mcpObject = value => value && typeof value === 'object' && !Array.isArray(value)
@@ -1993,12 +2182,28 @@ window.__ModuleLoader__.load({
       const [probedTools, setProbedTools] = useState(null)
       const [toolQuery, setToolQuery] = useState('')
       const [showAllTools, setShowAllTools] = useState(false)
+      const [timeline, setTimeline] = useState([])
+      const expandedRef = useRef(disclosure.expanded)
+      expandedRef.current = disclosure.expanded
       const [optimisticEnabled, setOptimisticEnabled] = useState(null)
       const [status, run, dismiss] = useAction()
       useEffect(() => { setOptimisticEnabled(null) }, [row.enabled, row.status])
+      useEffect(() => {
+        if (!disclosure.expanded) { setTimeline([]); return }
+        const diagnostics = row.diagnostics ?? { state: row.status }
+        const key = JSON.stringify({ status: row.status, diagnostics })
+        setTimeline(previous => previous.findLast(entry => entry.kind === 'status')?.key === key
+          ? previous
+          : [...previous, { key, kind: 'status', at: Date.now(), status: row.status, diagnostics }].slice(-32))
+      }, [disclosure.expanded, row.status, row.diagnostics])
       const effectiveEnabled = optimisticEnabled ?? row.enabled
       const issue = row.enabled && mcpIssues[row.status]
       const tone = issue ? 'attention' : row.status === 'connected' ? 'ready' : effectiveEnabled ? 'info' : 'idle'
+
+      function addTimeline(event, opening = false) {
+        if (!expandedRef.current && !opening) return
+        setTimeline(previous => [...previous, { ...event, at: Date.now() }].slice(-32))
+      }
 
       function operation(action, success, expandOnDone = false) {
         if (action === 'enable' || action === 'disable') setOptimisticEnabled(action === 'enable')
@@ -2007,6 +2212,9 @@ window.__ModuleLoader__.load({
             const result = await request('mcp', { action, name: row.name, revision })
             await refresh()
             if (action === 'probe') {
+              const opening = expandOnDone && result.ok && result.closed && result.toolNames?.length > 0
+              if (opening) disclosure.open()
+              addTimeline({ kind: 'probe', outcome: result.ok && result.closed ? '通过' : '失败', stage: result.stage, durationMs: result.durationMs, cleanupFailed: Boolean(result.cleanup?.failed || !result.closed) }, opening)
               if (!result.closed) throw new Error(`${row.name} 的探测进程未确认清理。`)
               if (!result.ok) throw new Error(`${row.name} ${result.stage === 'list' ? '工具列表读取失败' : '连接测试失败'}。`)
               const names = result.toolNames ?? []
@@ -2014,7 +2222,6 @@ window.__ModuleLoader__.load({
               setToolQuery('')
               setShowAllTools(false)
               onProbed?.(row.name, names)
-              if (expandOnDone && names.length > 0) disclosure.open()
               const msg = `${row.name} 测试通过 · ${result.toolCount}${result.truncated ? '+' : ''} 个工具 · ${result.durationMs} ms`
               notify(msg)
               return msg
@@ -2031,6 +2238,11 @@ window.__ModuleLoader__.load({
       const allTools = probedTools?.names ?? []
       const filteredTools = toolQuery.trim() ? allTools.filter(tool => matches(toolQuery, tool)) : allTools
       const visibleTools = showAllTools ? filteredTools : filteredTools.slice(0, 24)
+      const diagnostics = row.diagnostics ?? { state: row.status }
+      const authText = diagnostics.authorization?.phase
+        ? mcpAuthPhases[diagnostics.authorization.phase] ?? diagnostics.authorization.phase
+        : diagnostics.authReason ? mcpAuthReasons[diagnostics.authReason] ?? diagnostics.authReason : ''
+      const timelineRows = [...timeline].reverse()
 
       const quickActions = row.testable && iconButton(
         `测试 ${row.name}`, 'play', () => operation('probe', '', true),
@@ -2065,7 +2277,27 @@ window.__ModuleLoader__.load({
           row.editable && button(row.enabled ? '停用' : '启用', () => operation(row.enabled ? 'disable' : 'enable', row.enabled ? '已停用' : '已启用'), { disabled: status.busy }),
           row.editable && !editing && button('编辑', () => setEditing({ revision }), { icon: 'square-pen', disabled: status.busy }),
           row.editable && button('移除', () => setRemoval({ revision }), { icon: 'trash', className: 'dpt-danger', disabled: status.busy }))),
-      allTools.length > 0 && h('div', { className: 'dpt-edit' },
+      h('div', { className: 'dpt-edit', 'aria-label': 'MCP 连接诊断' },
+         h('div', { className: 'dpt-drawer-bar' },
+           h('span', { className: 'dpt-label' }, '连接诊断'),
+           muted(timeline.length > 0 ? `最近 ${timeline.length} 条诊断记录 · 仅在详情展开期间保留` : '详情展开后开始记录状态快照')),
+         h('div', { className: 'dpt-drawer-facts' },
+           h('span', null, '连接状态', h('strong', null, mcpStates[diagnostics.state] ?? '未知状态')),
+           Number.isInteger(diagnostics.attempt) && h('span', null, '当前尝试', h('strong', null, diagnostics.maxAttempts ? `${diagnostics.attempt} / ${diagnostics.maxAttempts}` : diagnostics.attempt)),
+           Number.isFinite(diagnostics.nextRetryAtMs) && h('span', null, '下次重试', h('strong', null, formatShortTime(diagnostics.nextRetryAtMs))),
+           Number.isInteger(diagnostics.toolCount) && h('span', null, '工具数量', h('strong', null, diagnostics.toolCount)),
+           authText && h('span', null, '授权状态', h('strong', null, authText)),
+           diagnostics.cleanupFailed && h('span', null, '清理结果', h('strong', null, '失败')),
+           diagnostics.failureReason && h('span', null, '失败原因', h('strong', null, mcpFailureReasons[diagnostics.failureReason] ?? '未知原因'))),
+         timelineRows.length > 0
+           ? h('ol', { className: 'dpt-card', 'aria-label': 'MCP 诊断时间线' }, timelineRows.map((entry, index) => {
+             const detail = entry.kind === 'probe'
+               ? `${entry.outcome} · ${mcpProbeStages[entry.stage] ?? '未知阶段'}${Number.isFinite(entry.durationMs) ? ` · ${entry.durationMs} ms` : ''}${entry.cleanupFailed ? ' · 清理失败' : ''}`
+               : `${mcpStates[entry.status] ?? '未知状态'}${Number.isInteger(entry.diagnostics?.attempt) ? ` · 尝试 ${entry.diagnostics.attempt}` : ''}`
+             return h('li', { key: `${entry.at}-${index}`, className: 'dpt-drawer-bar' }, h('span', null, formatShortTime(entry.at)), h('span', null, detail))
+           }))
+           : muted('暂无诊断事件。当前时间线只包含详情展开后由本页面观察到的状态。')),
+       allTools.length > 0 && h('div', { className: 'dpt-edit' },
         allTools.length > 12 && h('div', { className: 'dpt-drawer-bar' },
           h('span', { className: 'dpt-label' }, `探测工具（${filteredTools.length}${filteredTools.length !== allTools.length ? ` / ${allTools.length}` : ''}${probedTools.truncated ? '+' : ''}）`),
           h('div', { className: 'dpt-actions' },
@@ -2868,6 +3100,93 @@ window.__ModuleLoader__.load({
       return Number.isFinite(ts) ? formatShortTime(ts) : iso
     }
 
+    function dashboardDateKey(value, timeZone) {
+      const ts = Date.parse(value ?? '')
+      if (!Number.isFinite(ts)) return null
+      try {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+          timeZone: timeZone || undefined, year: 'numeric', month: '2-digit', day: '2-digit',
+        }).formatToParts(new Date(ts)).map(part => [part.type, part.value]))
+        return `${parts.year}-${parts.month}-${parts.day}`
+      } catch { return new Date(ts).toISOString().slice(0, 10) }
+    }
+
+    function dashboardDateLabel(iso, timeZone, options = {}) {
+      try {
+        return new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short', timeZone: timeZone || undefined, ...options }).format(new Date(iso))
+      } catch { return formatIsoShort(iso) }
+    }
+
+    function ScheduleCalendar({ schedules, sessionTitleById, navigation, onClose }) {
+      const [mode, setMode] = useState('month')
+      const [anchor, setAnchor] = useState(() => new Date())
+      const [dashboard, setDashboard] = useState(null)
+      const [error, setError] = useState('')
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+      const catalogRevision = JSON.stringify(schedules.map(item => [item.id, item.updatedAt, item.status, item.executionActive, item.scheduledAt, item.lastDelivery?.deliveredAt]))
+      useEffect(() => {
+        const abort = new AbortController()
+        setError('')
+        setDashboard(null)
+        request('schedule', { action: 'dashboard', mode, anchor: anchor.toISOString(), timeZone }, abort.signal).then(result => {
+          if (!abort.signal.aborted) setDashboard(result)
+        }).catch(err => { if (!abort.signal.aborted) setError(err.message) })
+        return () => abort.abort()
+      }, [catalogRevision, mode, anchor, timeZone])
+      const projection = dashboard ?? { occurrences: [], groups: [], upcoming: [], historyById: {}, stateCounts: {} }
+      const days = dashboard?.days ?? []
+      const occurrencesByDay = new Map(days.map(day => [day.key, []]))
+      for (const occurrence of projection.occurrences) {
+        const key = dashboardDateKey(occurrence.at, timeZone)
+        if (occurrencesByDay.has(key)) occurrencesByDay.get(key).push(occurrence)
+      }
+      const shift = amount => setAnchor(value => {
+        const next = new Date(value)
+        if (mode === 'week') next.setDate(next.getDate() + amount)
+        else next.setMonth(next.getMonth() + (amount < 0 ? -1 : 1), 1)
+        return next
+      })
+      const allHistory = Object.entries(projection.historyById).flatMap(([scheduleId, history]) =>
+        (history.records ?? []).map(record => ({ ...record, scheduleId, item: schedules.find(row => row.id === scheduleId) })))
+        .filter(record => record.deliveredAt).sort((a, b) => Date.parse(b.deliveredAt) - Date.parse(a.deliveredAt)).slice(0, 10)
+      const historyPartial = Object.values(projection.historyById).some(history => !history.available || history.earlierRecordsPruned || history.earlierRecordsUnavailable)
+      const retention = Object.values(projection.historyById).map(history => history.retention).find(value => value)
+      const historyLabel = `已保存投递${historyPartial ? ' · 历史不完整' : ''}${retention ? ` · 保留 ${retention.records} 条 / ${retention.days} 天` : ''}`
+      const historyRows = allHistory.map(record => {
+        const item = record.item
+        const planned = Date.parse(record.scheduledAt ?? '')
+        const delivered = Date.parse(record.deliveredAt)
+        const delay = Number.isFinite(planned) && Number.isFinite(delivered) ? Math.max(0, (delivered - planned) / 1000) : null
+        const history = projection.historyById[record.scheduleId]
+        return h('div', { key: record.messageId || `${record.scheduleId}:${record.deliveredAt}` },
+          h('span', null, `${item?.title || record.scheduleId} · ${dashboardDateLabel(record.deliveredAt, item?.timeZone)}`),
+          h('span', null, delay === null ? '延迟未知' : `延迟 ${delay.toFixed(1)} 秒`, history?.earlierRecordsPruned && h('span', { className: 'dpt-calendar-partial' }, ' · 更早记录已清理'),
+            record.targetSessionId && button(sessionTitleById(record.targetSessionId) || '会话', () => navigation.openSession(record.targetSessionId), { icon: 'external-link', iconSize: 12 })))
+      })
+      const calendarCells = days.map(day => {
+        const events = (occurrencesByDay.get(day.key) ?? []).slice(0, 4).map(occurrence => h('div', { key: occurrence.id, className: 'dpt-calendar-event', 'data-observed': occurrence.observed || undefined },
+          h('button', { title: `${occurrence.title} · ${occurrence.observed ? '已投递' : '下一次已知'}`, onClick: () => occurrence.targetSessionId && navigation.openSession(occurrence.targetSessionId) }, `${occurrence.observed ? '✓ ' : ''}${occurrence.title}`)))
+        return h('div', { key: day.key, className: 'dpt-calendar-day', 'data-outside': !day.inRange || undefined }, h('strong', null, `${day.month}/${day.day}`), events)
+      })
+      const unknownUpcoming = projection.upcoming.filter(item => item.unknown)
+      const upcomingRows = projection.groups.filter(group => group.items.some(item => !item.observed)).slice(0, 8).map(group => {
+        const items = group.items.filter(item => !item.observed).map(item => h('div', { key: item.id }, h('span', null, item.title), item.targetSessionId ? button(sessionTitleById(item.targetSessionId) || '打开会话', () => navigation.openSession(item.targetSessionId), { icon: 'external-link', iconSize: 12 }) : muted('无固定会话')))
+        return h('div', { key: group.at, className: 'dpt-calendar-list' }, h('div', null, h('strong', null, dashboardDateLabel(group.at)), h('span', null, `${items.length} 项同刻调度`)), items)
+      })
+      return h('section', { className: 'dpt-card dpt-calendar', 'aria-label': '调度日历' },
+        h('style', null, `.dpt-calendar{padding:12px;display:grid;gap:10px}.dpt-calendar-head,.dpt-calendar-tools,.dpt-calendar-counts,.dpt-calendar-event,.dpt-calendar-history{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dpt-calendar-head{justify-content:space-between}.dpt-calendar-tools{justify-content:flex-end}.dpt-calendar-tools strong{min-width:140px;text-align:center}.dpt-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:.5px solid var(--dpt-line);border-left:.5px solid var(--dpt-line)}.dpt-calendar-weekday{padding:4px;text-align:center;color:var(--dpt-muted);border-right:.5px solid var(--dpt-line);border-bottom:.5px solid var(--dpt-line)}.dpt-calendar-day{min-height:74px;padding:5px;border-right:.5px solid var(--dpt-line);border-bottom:.5px solid var(--dpt-line);background:var(--dpt-entry);display:grid;align-content:start;gap:3px}.dpt-calendar-day[data-outside=true]{opacity:.48}.dpt-calendar-day>strong{font-size:11px;color:var(--dpt-muted)}.dpt-calendar-event{font-size:11px;line-height:15px;overflow:hidden}.dpt-calendar-event button{min-width:0;max-width:100%;padding:0;border:0;background:none;color:var(--dsw-alias-label-primary);text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.dpt-calendar-event[data-observed=true] button{color:var(--dpt-muted)}.dpt-calendar-section{display:grid;gap:6px}.dpt-calendar-section h4{font-size:12px;font-weight:500}.dpt-calendar-list{display:grid;gap:4px;max-height:180px;overflow:auto}.dpt-calendar-list>div{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dpt-muted)}.dpt-calendar-list strong{color:var(--dsw-alias-label-primary);font-weight:500}.dpt-calendar-partial{color:var(--dsw-alias-state-warn-primary)}`),
+        h('div', { className: 'dpt-calendar-head' }, h('div', null, h('h3', null, '调度日历'), muted('仅显示已知下一次触发与已保存投递记录。')), h('div', { className: 'dpt-calendar-tools' }, button('周', () => setMode('week'), { 'aria-pressed': mode === 'week' }), button('月', () => setMode('month'), { 'aria-pressed': mode === 'month' }), button('上一个', () => shift(mode === 'week' ? -7 : -1)), h('strong', null, mode === 'week' && days.length ? `${days[0].month}/${days[0].day} – ${days.at(-1).month}/${days.at(-1).day}` : `${anchor.getFullYear()}年${anchor.getMonth() + 1}月`), button('下一个', () => shift(mode === 'week' ? 7 : 1)), button('关闭', onClose, { icon: 'x', iconSize: 13 }))),
+        error && feedback(error, true, () => setError('')),
+        !dashboard && !error && h('p', { role: 'status' }, '正在读取调度数据…'),
+        dashboard && h('div', { className: 'dpt-calendar-counts' }, pill(`活跃 ${projection.stateCounts.active}`, 'ready'), pill(`暂停 ${projection.stateCounts.paused}`, 'attention'), pill(`结束 ${projection.stateCounts.ended}`, 'idle'), projection.stateCounts.executing > 0 && pill(`执行中 ${projection.stateCounts.executing}`, 'info')),
+        dashboard && muted(`${timeZone} · ✓ 已投递 · 其余为已知下一次触发`),
+        dashboard && h('div', { className: 'dpt-calendar-grid' },
+          ['日', '一', '二', '三', '四', '五', '六'].map(day => h('span', { key: day, className: 'dpt-calendar-weekday' }, day)), calendarCells),
+        dashboard && h('div', { className: 'dpt-calendar-section' }, h('h4', null, '即将到来'), upcomingRows.length ? upcomingRows : muted('没有已知的后续触发。'), unknownUpcoming.length > 0 && muted(`${unknownUpcoming.length} 条活跃调度的下一次触发时间未知。`)),
+        dashboard && h('div', { className: 'dpt-calendar-section' }, h('h4', null, historyLabel), allHistory.length === 0 ? muted(historyPartial ? '当前没有可读取的投递记录。' : '暂无已保存投递记录。') : h('div', { className: 'dpt-calendar-list' }, historyRows))
+      )
+    }
+
     function useTasksData(host) {
       const [jobs, setJobs] = useState(null)
       const [schedules, setSchedules] = useState(null)
@@ -3114,6 +3433,7 @@ window.__ModuleLoader__.load({
       const [stateFilter, setStateFilter] = useState('all')
       const [query, search] = useState('')
       const [clearingEnded, setClearingEnded] = useState(false)
+      const [calendarOpen, setCalendarOpen] = useState(false)
       const disclosure = useDisclosure()
 
       const jobItems = jobs ?? []
@@ -3171,8 +3491,12 @@ window.__ModuleLoader__.load({
             ]),
             hasActiveFilter && totalShown > 0 && button('重置筛选', resetFilters, { icon: 'x', iconSize: 13 }),
             endedScheduleCount > 0 && kindFilter !== 'jobs' && button(`清理已结束 (${endedScheduleCount})`, () => setClearingEnded(true), { icon: 'trash', iconSize: 13 }),
+            kindFilter !== 'jobs' && button(calendarOpen ? '关闭日历' : '调度日历', () => setCalendarOpen(!calendarOpen), { icon: 'clock', 'aria-expanded': calendarOpen }),
             iconButton('刷新任务与调度', 'refresh-cw', refresh, { iconClass: reloading ? 'dpt-spin' : '', disabled: reloading, 'aria-busy': reloading }))),
-        totalShown > 0
+         calendarOpen && kindFilter !== 'jobs' && h(ScheduleCalendar, {
+           schedules: scheduleItems, sessionTitleById, navigation, onClose: () => setCalendarOpen(false),
+         }),
+         totalShown > 0
           ? h('ul', { className: 'dpt-card' },
             filteredJobs.length > 0 && h(React.Fragment, null,
               kindFilter === 'all' && h('li', { className: 'dpt-subhead' }, `后台任务（${filteredJobs.length}）`),
@@ -3206,20 +3530,144 @@ window.__ModuleLoader__.load({
         }))
     }
 
+    function useEnvironmentOverview(enabled = true) {
+      const [state, setState] = useState({ loading: true, data: null, error: '' })
+      const generation = useRef(0)
+      async function reload(signal) {
+        const current = ++generation.current
+        setState(previous => ({ ...previous, loading: true, error: '' }))
+        try {
+          const data = await request('environment', { action: 'list' }, signal)
+          if (current === generation.current && !signal?.aborted) setState({ loading: false, data, error: '' })
+        } catch (error) {
+          if (current === generation.current && !signal?.aborted) setState(previous => ({ ...previous, loading: false, error: error.message }))
+        }
+      }
+      useEffect(() => {
+        if (!enabled) return undefined
+        const abort = new AbortController()
+        void reload(abort.signal)
+        return () => { abort.abort(); generation.current++ }
+      }, [enabled])
+      return { ...state, reload }
+    }
+
+    function EnvironmentStatus({ data, error }) {
+      if (error) return feedback(error, true)
+      if (!data) return muted('正在读取环境概览…', { role: 'status' })
+      const capabilities = data.capabilities ?? {}
+      const labels = { presets: 'Agent 预设', compositions: '插件组合', revisions: '修订证据', workspaces: '工作区', sessions: '会话' }
+      const unknown = Object.entries(capabilities).filter(([, available]) => !available).map(([key]) => labels[key] ?? '其他数据')
+      return unknown.length ? muted(`部分 Host 数据不可用：${unknown.join('、')}`) : null
+    }
+
+    function PresetOverviewPanel({ sessionList, environmentState }) {
+      const state = environmentState
+      const [open, setOpen] = useState(() => new Set())
+      const current = Object.values(sessionList?.byId ?? {}).find(row => row.retainedBy?.mainView > 0)
+      const currentHost = current && state.data?.sessions?.find(row => row.id === current.id)
+      const presets = state.data?.presets ?? []
+      const compositions = state.data?.compositions ?? []
+      const fiberLabels = { pending: '待载入', loading: '载入中', active: '运行中', failed: '启动失败', disposed: '已释放', unloading: '卸载中' }
+      function toggle(id) {
+        setOpen(previous => {
+          const next = new Set(previous)
+          if (next.has(id)) next.delete(id); else next.add(id)
+          return next
+        })
+      }
+      return h(PanelSection, {
+        title: 'Agent 预设',
+        summary: state.loading ? '正在读取…' : `${presets.length} 个预设`,
+        toolbar: iconButton('刷新环境概览', 'refresh-cw', () => state.reload(), { disabled: state.loading, iconClass: state.loading ? 'dpt-spin' : '' }),
+      },
+      h(EnvironmentStatus, { data: state.data, error: state.error }),
+      current && h('div', { className: 'dpt-card dpt-drawer' },
+        h('strong', null, '当前会话'),
+        h('div', { className: 'dpt-drawer-facts' },
+          h('span', null, currentHost?.agentPreset || current.agentPreset || '未选择预设'),
+          currentHost?.composedPreset && h('span', null, `实际组合：${currentHost.composedPreset}`),
+          !currentHost?.revisionEvidence && muted('当前 Host 未提供保留修订证据'))),
+      presets.length === 0
+        ? empty(state.loading ? '正在读取预设…' : '没有可显示的 Agent 预设。')
+        : h('ul', { className: 'dpt-card' }, presets.map(row => {
+          const composition = compositions.find(item => item.id === row.id)
+          const broken = row.broken || composition?.broken
+          const detail = row.description || (composition ? `${composition.rows.length} 个插件条目` : '组合详情未知')
+          const tone = broken ? 'attention' : 'idle'
+          return h(DisclosureRow, {
+            key: row.id, title: row.name || row.id, tag: row.id, detail,
+            badge: broken ? '故障' : row.isDefault ? '默认' : undefined, tone,
+            expanded: open.has(row.id), onToggle: () => toggle(row.id),
+          },
+          broken && feedback(broken, true),
+          composition && h('div', { className: 'dpt-drawer-facts' }, composition.rows.map((item, index) =>
+            h('span', { key: `${item.moduleName}:${index}` }, `${item.moduleName} · ${item.enabled === 'conditional' ? '条件启用' : item.enabled === true ? '启用' : item.enabled === false ? '停用' : '状态未知'}${item.fiberState ? ` · ${fiberLabels[item.fiberState] ?? '运行状态未知'}` : ''}`))),
+          !composition && muted('当前 Host 未提供插件组合明细。'))
+        }))
+      )
+    }
+
+    function WorkspaceOverviewPanel({ sessionList, openSessions, environmentState }) {
+      const state = environmentState
+      const rows = state.data?.workspaces ?? []
+      const activity = row => (row.sessionIds ?? []).reduce((latest, id) => Math.max(latest, sessionList.byId?.[id]?.updatedAt ?? 0), 0)
+      return h(PanelSection, {
+        title: '工作区健康',
+        summary: state.loading ? '正在读取…' : `${rows.length} 个已登记工作区`,
+      },
+      h(EnvironmentStatus, { data: state.data, error: state.error }),
+      rows.length === 0 && !state.loading && !state.error
+        ? empty('没有可显示的已登记工作区。')
+        : h('ul', { className: 'dpt-card' }, rows.map(row => {
+          const folder = row.folder?.state ?? 'unknown'
+          const tone = folder === 'available' ? 'ready' : folder === 'missing' ? 'attention' : 'info'
+          const status = folder === 'available' ? '目录正常' : folder === 'missing' ? '目录缺失' : folder === 'not-directory' ? '路径不是目录' : folder === 'unreadable' ? '目录不可读' : '目录未知'
+          const recent = activity(row)
+          return h('li', { className: 'dpt-row', key: row.workspaceId || row.path },
+            h('div', { className: 'dpt-row-main' },
+              h('span', { className: 'dpt-indicator', 'data-tone': tone, 'aria-hidden': true }),
+              h('div', { className: 'dpt-row-label' },
+                h('strong', { className: 'dpt-row-title', dir: 'auto' }, row.title || row.workspaceId || '未命名工作区'),
+                h('span', { className: 'dpt-row-meta' }, `${status} · ${row.sessionCount} 会话 · 活跃 ${row.activeCount} · 归档 ${row.archivedCount} · 子 Agent ${row.childCount}`),
+                h('span', { className: 'dpt-muted dpt-ellipsis', dir: 'ltr' }, row.path || '路径未知')),
+              h('div', { className: 'dpt-row-end' },
+                pill(formatBytes(row.recordedBytes) || '大小未知', row.recordedSizeKnown ? 'idle' : 'attention'),
+                recent > 0 && h('span', { className: 'dpt-muted', title: '最近会话更新' }, formatShortTime(recent)),
+                button('会话', () => openSessions(row.workspaceId), { className: 'dpt-row-icon-btn', disabled: !row.workspaceId }))))
+        })),
+      state.data?.orphan && h('div', { className: 'dpt-card dpt-drawer' },
+        h('div', { className: 'dpt-row-label' },
+          h('strong', null, '未登记工作目录'),
+          h('span', { className: 'dpt-row-meta' }, `${state.data.orphan.sessionCount} 会话 · 活跃 ${state.data.orphan.activeCount} · 归档 ${state.data.orphan.archivedCount} · 子 Agent ${state.data.orphan.childCount}`),
+          muted('会话目录没有对应的已登记工作区。')),
+        button('查看会话', () => openSessions('orphan'), { icon: 'message-square' }))
+      )
+    }
+
     function PowerTools({ useSessions, useWorkspaces, navigation, refresh, t, embedded = false }) {
       const [tab, select] = useState('sessions')
+      const [sessionFocus, setSessionFocus] = useState('all')
       const sessionList = useSessions(identity)
       const workspaceList = useWorkspaces(identity)
       const host = useHostStatus()
       const toast = useToast()
+      const environmentState = useEnvironmentOverview(tab === 'environment')
       const controls = h('div', { className: 'dpt-controls' },
         h('nav', { className: 'dpt-nav', 'aria-label': '工具箱功能' },
-          [['sessions', '会话', 'message-square'], ['mcp', 'MCP', 'plug'], ['skills', 'Skill', 'wand-sparkles'], ['tasks', '任务与调度', 'clock']].map(([id, label, icon]) =>
+          [['sessions', '会话', 'message-square'], ['analysis', '分析', 'layout-grid'], ['environment', '环境', 'folder'], ['mcp', 'MCP', 'plug'], ['skills', 'Skill', 'wand-sparkles'], ['tasks', '任务与调度', 'clock']].map(([id, label, icon]) =>
             button(label, () => select(id), { key: id, icon, className: 'dpt-tab', 'aria-pressed': tab === id }))),
-        tab === 'sessions' ? h(SessionPanel, { sessionList, workspaceList, navigation, refresh, host, toast, t })
-          : tab === 'mcp' ? h(McpPanel, { host, toast })
-            : tab === 'skills' ? h(SkillsPanel, { sessionList, workspaceList, navigation, host, toast, t })
-              : h(TasksPanel, { sessionList, navigation, host, toast }),
+        tab === 'sessions' ? h(SessionPanel, { sessionList, workspaceList, navigation, refresh, host, toast, t, initialWorkspace: sessionFocus })
+          : tab === 'analysis' ? h(SessionAnalysisPanel, { sessionList, navigation })
+            : tab === 'environment' ? h('div', { className: 'dpt-panel' },
+              h(PresetOverviewPanel, { sessionList, environmentState }),
+              h(WorkspaceOverviewPanel, { sessionList,
+                openSessions: value => { setSessionFocus(value || 'all'); select('sessions') },
+                environmentState,
+              }))
+              : tab === 'mcp' ? h(McpPanel, { host, toast })
+                : tab === 'skills' ? h(SkillsPanel, { sessionList, workspaceList, navigation, host, toast, t })
+                  : h(TasksPanel, { sessionList, navigation, host, toast }),
         toast.node)
       const stylesheet = h('style', null, css)
       if (embedded) return h('div', { className: 'dpt dpt-inline' }, stylesheet, controls)

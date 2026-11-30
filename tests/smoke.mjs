@@ -314,7 +314,7 @@ smoke: try {
   const targetSession = sessionRows.and(page.locator(`[data-session-id="${sessionId}"]`))
   await page.getByRole('searchbox', { name: '搜索会话标题' }).fill('no-matching-powertools-fixture')
   await page.getByText('没有符合条件的会话。', { exact: true }).waitFor()
-  await button('重置筛选', mainPanel).click()
+  assert.equal(await button('重置筛选', mainPanel).count(), 0)
   await page.getByRole('searchbox', { name: '搜索会话标题' }).fill(title)
   await page.getByRole('combobox', { name: '工作区', exact: true }).selectOption({ label: '默认工作区' })
   // Resident live session must refuse deletion (409)
@@ -352,7 +352,8 @@ smoke: try {
   await button(`恢复 ${title}`, targetSession).click()
   await toast.getByText('会话已恢复', { exact: true }).waitFor()
   await seg('未归档', mainPanel).click()
-  await button('重置筛选', mainPanel).click()
+  await page.getByRole('searchbox', { name: '搜索会话标题' }).clear()
+  await page.getByRole('combobox', { name: '工作区', exact: true }).selectOption('all')
 
   // 1-click Pin / Unpin + full-text content search via DSH native sessionQuery + Markdown export route
   await targetSession.hover()
@@ -366,7 +367,8 @@ smoke: try {
   await page.getByRole('searchbox', { name: '搜索会话正文' }).fill('隔离测试会话回复')
   await targetSession.waitFor({ timeout: 10_000 })
   await targetSession.getByText(/命中：.*隔离测试会话回复/).waitFor()
-  await button('重置筛选', mainPanel).click()
+  await page.getByRole('searchbox', { name: '搜索会话正文' }).clear()
+  await page.getByRole('combobox', { name: '搜索范围' }).selectOption('title')
   const exportedMd = await page.evaluate(async id => {
     const res = await fetch(`api/session.markdown?sessionId=${encodeURIComponent(id)}`)
     return { status: res.status, text: await res.text() }
@@ -396,9 +398,14 @@ smoke: try {
   const decodedTemplate = (isZstd ? zstdDecompressSync(rawTemplate) : rawTemplate).toString('utf8')
   const templateHeader = JSON.parse(decodedTemplate.split('\n')[0])
   async function seedPersistedSession(id, overrides) {
-    const dir = path.join(projectSessionsDir, id)
-    await mkdir(dir, { recursive: true })
     const header = { ...templateHeader, id, ...overrides }
+    // DSH validates the stored working directory against the project directory key.
+    const projectKey = header.cwd === undefined ? '_no-cwd' : `--${(header.cwd
+      .replace(/[/\\:]+/g, '-')
+      .replace(/[^A-Za-z0-9._-]/g, char => `~${char.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`)
+      .replace(/^-+/, '') || 'root').slice(0, 251)}--`
+    const dir = path.join(path.dirname(projectSessionsDir), projectKey, id)
+    await mkdir(dir, { recursive: true })
     const line = `${JSON.stringify(header)}\n`
     const payload = isZstd
       ? zstdCompressSync(Buffer.from(line), { params: { [zlibConstants.ZSTD_c_checksumFlag]: 1 } })
@@ -503,7 +510,7 @@ smoke: try {
     await until(() => page.locator('body').evaluate((node, dark) => node.hasAttribute('data-ds-dark-theme') === dark, scheme === 'dark'), `sessions ${scheme}`)
     await screenshot(`sessions-${scheme}`)
   }
-  await button('重置筛选', mainPanel).click()
+  await page.getByRole('combobox', { name: '排序方式' }).selectOption('recent')
 
   // Zero-mode hover checkbox -> floating bottom batch dock (does not shift list top!)
   const topBeforeSelect = await mainPanel.locator('ul.dpt-card').first().evaluate(node => node.getBoundingClientRect().top)
@@ -532,9 +539,55 @@ smoke: try {
     await button('工具箱').click()
     await panelBadge.waitFor()
     const workspaceFilter = mainPanel.getByRole('combobox', { name: '工作区', exact: true })
+    const sort = mainPanel.getByRole('combobox', { name: '排序方式', exact: true })
+    assert.deepEqual(await sort.getByRole('option').allTextContents(), ['最近活跃', '按工作区', '最早创建', '占用最大', '子会话最多'])
+    await seedPersistedSession('dpt-recent-orphan', {
+      createdAt: Date.now() + 1000, cwd, isSeeded: false, delegationDepth: 0,
+    })
+    await button('刷新会话', mainPanel).click()
+    const recentOrphan = sessionRows.and(page.locator('[data-session-id="dpt-recent-orphan"]'))
+    await recentOrphan.getByText('工作区已删除', { exact: true }).waitFor()
+    assert.equal(await sessionRows.first().getAttribute('data-session-id'), 'dpt-recent-orphan')
+    await sort.selectOption('workspace')
+    assert.equal(await sessionRows.last().getAttribute('data-session-id'), 'dpt-recent-orphan')
+    await sort.selectOption('recent')
+    assert.equal(await sessionRows.first().getAttribute('data-session-id'), 'dpt-recent-orphan')
+
+    const viewport = page.viewportSize()
+    const toolbar = mainPanel.locator('.dpt-session-toolbar')
+    const layout = () => toolbar.evaluate(node => {
+      const bounds = node.getBoundingClientRect()
+      return {
+        height: bounds.height,
+        tops: Array.from(node.querySelectorAll('input, select'), control => control.getBoundingClientRect().top - bounds.top),
+        overflows: node.scrollWidth > node.clientWidth,
+      }
+    })
+    for (const width of viewport ? [viewport.width, 1050] : [null]) {
+      if (width) await page.setViewportSize({ width, height: viewport.height })
+      const before = await layout()
+      assert.equal(before.overflows, false)
+      assert.equal(new Set(before.tops).size, 1)
+      await workspaceFilter.selectOption(originalWorkspaceId)
+      assert.deepEqual(await layout(), before)
+      await sort.selectOption('workspace')
+      assert.deepEqual(await layout(), before)
+      await toolbar.getByRole('combobox', { name: '搜索范围' }).selectOption('content')
+      assert.deepEqual(await layout(), before)
+      await toolbar.getByRole('searchbox').fill('no-matching-powertools-fixture')
+      await mainPanel.getByText('没有符合条件的会话。', { exact: true }).waitFor()
+      assert.deepEqual(await layout(), before)
+      assert.equal(await button('重置筛选', mainPanel).count(), 0)
+      await toolbar.getByRole('searchbox').clear()
+      await toolbar.getByRole('combobox', { name: '搜索范围' }).selectOption('title')
+      await workspaceFilter.selectOption('all')
+      await sort.selectOption('recent')
+      assert.deepEqual(await layout(), before)
+    }
+    if (viewport) await page.setViewportSize(viewport)
     await workspaceFilter.selectOption(originalWorkspaceId)
     await page.getByRole('button', { name: /^(视图选项|View options)$/ }).click()
-    await page.getByText(/^(按工作区|WorkSpace)$/).click()
+    await page.getByRole('menuitem', { name: /^(按工作区|WorkSpace)$/ }).click()
     const originalWorkspace = page.locator(`[data-row-key="workspace:${originalWorkspaceId}"]`)
     await originalWorkspace.click({ button: 'right' })
     await page.getByRole('menuitem', { name: /^(删除工作区|Delete workspace)$/ }).click()

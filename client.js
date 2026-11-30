@@ -255,7 +255,6 @@ window.__ModuleLoader__.load({
   content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px;
   border-radius: 2px; background: var(--dpt-accent);
 }
-/* Unified single-row sticky toolbar with clickable segmented pills */
 .dpt-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0;
 }
@@ -267,6 +266,24 @@ window.__ModuleLoader__.load({
 }
 .dpt-toolbar-right {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; flex: 1 1 auto; min-width: 0;
+}
+.dpt-session-toolbar {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'views filters actions';
+}
+.dpt-session-toolbar .dpt-seg { grid-area: views; justify-self: start; }
+.dpt-session-toolbar .dpt-toolbar-right { grid-area: filters; flex-wrap: nowrap; }
+.dpt .dpt-session-toolbar .dpt-search { width: auto; flex: 1 1 130px; }
+.dpt-session-actions { grid-area: actions; display: flex; gap: 4px; justify-self: end; }
+.dpt-session-actions [data-idle] { visibility: hidden; }
+.dpt-session-toolbar select { text-overflow: ellipsis; }
+.dpt-session-toolbar select[aria-label='工作区'] { flex: 0 1 120px; }
+@container (max-width: 820px) {
+  .dpt-session-toolbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'views actions' 'filters filters'; }
+  .dpt-session-toolbar .dpt-toolbar-right { justify-content: flex-start; }
+}
+@container (max-width: 470px) {
+  .dpt-session-toolbar .dpt-toolbar-right { flex-wrap: wrap; }
+  .dpt .dpt-session-toolbar .dpt-search { flex: 1 0 100%; max-width: none; }
 }
 .dpt-seg {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px;
@@ -1230,6 +1247,8 @@ window.__ModuleLoader__.load({
       const subagentCount = wsScoped.filter(item => item.isSubagent).length
 
       const usingContentSearch = searchScope === 'content' && Boolean(trimmedQuery)
+      const workspaceOrder = new Map(workspaceList.items.map((item, index) => [item.workspaceId, index]))
+      const ungroupedRank = workspaceOrder.size
       const rows = wsScoped.flatMap(row => {
         const isArchived = archived.has(row.id)
         const isPinned = Boolean(row.pinned) && !isArchived
@@ -1258,8 +1277,14 @@ window.__ModuleLoader__.load({
         const subBytes = subagents.reduce((sum, sub) => sum + (Number.isFinite(sub.sizeBytes) ? sub.sizeBytes : 0), 0)
         const totalBytes = Number.isFinite(row.sizeBytes) || subagents.some(sub => Number.isFinite(sub.sizeBytes))
           ? ownBytes + subBytes : null
-        return [{ row, id: row.id, title: row.title, workspaces: row.workspaces ?? [], isArchived, isPinned, matchSnippet, matchRank, subagents, totalBytes }]
+        const workspaceRank = row.orphanWorkspace ? ungroupedRank + 1
+          : row.workspaces.reduce((rank, item) => Math.min(rank, workspaceOrder.get(item.workspaceId) ?? ungroupedRank), ungroupedRank)
+        return [{ row, id: row.id, title: row.title, workspaces: row.workspaces, workspaceRank, isArchived, isPinned, matchSnippet, matchRank, subagents, totalBytes }]
       }).sort((a, b) => {
+        if (sortBy === 'workspace' && workspace === 'all') {
+          const groupDiff = a.workspaceRank - b.workspaceRank
+          if (groupDiff) return groupDiff
+        }
         if (usingContentSearch) return a.matchRank - b.matchRank
         const recentDiff = (b.row.updatedAt || b.row.createdAt) - (a.row.updatedAt || a.row.createdAt)
         if (sortBy === 'oldest') return ((a.row.createdAt || a.row.updatedAt) - (b.row.createdAt || b.row.updatedAt)) || -recentDiff
@@ -1270,8 +1295,6 @@ window.__ModuleLoader__.load({
         return recentDiff
       })
 
-      const hasActiveFilter = Boolean(trimmedQuery) || searchScope !== 'title' || workspace !== 'all' || sortBy !== 'recent'
-      const resetFilters = () => { search(''); setSearchScope('title'); selectWorkspace('all'); setSortBy('recent') }
       const scroller = useInfiniteScroll(rows.length, `${viewMode}\n${searchScope}\n${query}\n${workspace}\n${sortBy}`, 50)
       const visibleRows = rows.slice(0, scroller.limit)
       const openKeys = visibleRows.filter(item => disclosure.isOpen(item.id)).map(item => item.id)
@@ -1373,7 +1396,7 @@ window.__ModuleLoader__.load({
         feedback(hostSessions.error, true, hostSessions.dismissError),
         feedback(contentSearch.error, true, () => setContentSearch(previous => ({ ...previous, error: '' }))),
         feedback(status.error ? status.message : '', true, dismiss),
-        h('div', { className: 'dpt-toolbar' },
+        h('div', { className: 'dpt-toolbar dpt-session-toolbar' },
           h(Segmented, {
             label: '会话视图', value: viewMode,
             onChange: next => { setViewMode(next); setSelectedIds(new Set()); lastClickedIndex.current = -1 },
@@ -1395,14 +1418,15 @@ window.__ModuleLoader__.load({
               option('orphan', t('workspaceDeleted')),
               ...workspaceList.items.map(item => option(item.workspaceId, workspaceTitle(item, t))),
             ]),
-            pick('排序方式', sortBy, setSortBy, [
+            pick('排序方式', sortBy, next => { setSortBy(next); lastClickedIndex.current = -1 }, [
               option('recent', '最近活跃'),
+              option('workspace', '按工作区'),
               option('oldest', '最早创建'),
               option('size', '占用最大'),
               option('subagents', '子会话最多'),
-            ]),
-            hasActiveFilter && rows.length > 0 && button('重置筛选', resetFilters, { icon: 'x', iconSize: 13 }),
-            openKeys.length >= 2 && button('收起全部', () => disclosure.collapseAll(openKeys), { icon: 'chevrons-down-up', iconSize: 13 }),
+            ])),
+          h('div', { className: 'dpt-session-actions' },
+            iconButton('收起全部', 'chevrons-down-up', () => disclosure.collapseAll(openKeys), { iconSize: 13, 'data-idle': openKeys.length < 2 || undefined }),
             iconButton('刷新会话', 'refresh-cw', silentRefresh, {
               iconClass: (refreshing || hostSessions.reloading || contentSearch.loading) ? 'dpt-spin' : '',
               disabled: refreshing, 'aria-busy': refreshing,
@@ -1410,8 +1434,7 @@ window.__ModuleLoader__.load({
         rows.length === 0
           ? empty(usingContentSearch && contentSearch.loading
             ? '正在检索会话正文…'
-            : (sessionList.phase === 'ready' ? '没有符合条件的会话。' : '正在读取会话…'),
-          sessionList.phase === 'ready' && hasActiveFilter ? resetFilters : undefined)
+            : (sessionList.phase === 'ready' ? '没有符合条件的会话。' : '正在读取会话…'))
           : h('ul', { className: 'dpt-card', 'data-selecting': selectedRows.length > 0 || undefined },
             visibleRows.map((item, index) => h(SessionRow, {
               ...item, key: item.id, navigation, notify: toast.show, workspaceColors, t,

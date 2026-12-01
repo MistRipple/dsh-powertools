@@ -188,6 +188,8 @@ window.__ModuleLoader__.load({
         ['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }],
         ['path', { d: 'm7 10 5 5 5-5' }],
       ],
+      'chevron-left': [['path', { d: 'm15 18-6-6 6-6' }]],
+      'chevron-right': [['path', { d: 'm9 18 6-6-6-6' }]],
       'chevrons-down-up': [
         ['path', { d: 'm7 20 5-5 5 5' }],
         ['path', { d: 'm7 4 5 5 5-5' }],
@@ -586,6 +588,37 @@ window.__ModuleLoader__.load({
 .dpt-data-facts dd { margin: 0; font-size: 13px; font-weight: 500; line-height: 20px; overflow-wrap: anywhere; }
 .dpt-data-overview { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; padding: 12px 16px; }
 .dpt-data-overview dd { font-size: 17px; line-height: 24px; }
+.dpt-trend { margin: 0; display: grid; gap: 10px; padding: 12px 16px; }
+.dpt-trend-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.dpt-trend-unit, .dpt-trend-axis, .dpt-trend-dates { color: var(--dpt-muted); font-size: 11px; line-height: 16px; }
+.dpt-trend-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 8px; min-width: 0; padding-block: 7px; }
+.dpt-trend-axis, .dpt-trend-plot { position: relative; block-size: 130px; }
+.dpt-trend-axis { display: grid; text-align: end; font-variant-numeric: tabular-nums; }
+.dpt-trend-axis span { position: relative; grid-area: 1 / 1; align-self: end; transform: translateY(50%); }
+.dpt-trend-guide { position: absolute; inset-inline: 0; border-top: 1px solid var(--dpt-line); }
+.dpt-trend-points { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--dpt-trend-count), minmax(0, 1fr)); }
+.dpt-trend-point {
+  position: relative; display: grid; justify-items: center; min-width: 0; border: 0; padding: 0;
+  background: transparent; color: var(--dpt-accent); cursor: pointer;
+}
+.dpt-trend-point[aria-pressed='true'], .dpt-trend-point:hover { background: color-mix(in srgb, var(--dpt-accent) 10%, transparent); }
+.dpt .dpt-trend-point:focus-visible { z-index: 1; outline-offset: -2px; }
+.dpt-trend-bar {
+  position: absolute; bottom: 0; inline-size: min(64%, 24px); block-size: var(--dpt-trend-height);
+  background: currentColor; opacity: .64; border-radius: 2px 2px 0 0;
+}
+.dpt-trend-point[aria-pressed='true'] .dpt-trend-bar { opacity: 1; }
+.dpt-trend-bar[data-zero] { block-size: 2px; }
+.dpt-trend-dot { position: absolute; bottom: var(--dpt-trend-height); width: min(100%, 7px); aspect-ratio: 1; border-radius: 50%; transform: translateY(50%); background: currentColor; }
+.dpt-trend-dates { grid-column: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 4px; padding-block-start: 6px; }
+.dpt-trend-reading { padding-block-start: 8px; border-top: .5px solid var(--dpt-line); }
+.dpt-trend-reading strong { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dpt-overview-detail-tools { padding-block-start: 4px; }
+@container (max-width: 400px) {
+  .dpt-trend { padding-inline: 12px; }
+  .dpt-trend-axis, .dpt-trend-plot { block-size: 108px; }
+}
+
 .dpt-data-overview-details { list-style: none; margin: 0; padding: 0; border-top: .5px solid var(--dpt-line); }
 .dpt .dpt-data-overview-details .dpt-disclosure { padding-block: 6px; }
 .dpt-data-section > h4 { margin: 0; }
@@ -1265,6 +1298,7 @@ window.__ModuleLoader__.load({
           h('h4', { className: 'dpt-label' }, '会话运行'),
           h(DataFacts, { items: [
             ['轮次', analysisNumber(total.turns)], ['步骤', analysisNumber(total.steps)],
+            ['计时轮次', analysisNumber(total.timedTurns)], ['轮次耗时合计', total.timedTurns > 0 ? analysisDuration(total.turnDurationMs) : '—'],
             ['平均轮次耗时', analysisDuration(total.averageTurnMs)], ['最长步骤', analysisDuration(total.longestStepMs)],
             ['会话跨度合计', analysisDuration(total.elapsedMs)], ['平均会话跨度', analysisDuration(total.averageElapsedMs)],
             ['异常轮次', analysisNumber(total.turnErrors)], ['未提交的模型尝试', analysisNumber(total.retries)],
@@ -1401,14 +1435,102 @@ window.__ModuleLoader__.load({
                 descendants.length > 0 && h('li', { className: 'dpt-subhead' }, '下游会话'), lineageRows(descendants))))))
     }
 
-    function SessionAnalysisPanel({ sessionList, navigation }) {
+    const trendMetrics = {
+      sessions: { label: '会话数', unit: '个' },
+      totalTokens: { label: 'Token 总量', unit: 'Token' },
+      averageTurnMs: { label: '平均轮次耗时', unit: '毫秒' },
+      toolErrors: { label: '工具错误', unit: '次' },
+    }
+
+    function trendAxis(max, integer) {
+      const target = max / 4
+      const power = target > 0 ? 10 ** Math.floor(Math.log10(target)) : 1
+      const step = Math.max(integer ? 1 : 0.001, ([1, 2, 5, 10].find(value => value * power >= target) ?? 10) * power)
+      const count = Math.max(1, Math.ceil(max / step))
+      return Array.from({ length: count + 1 }, (_, index) => Number((index * step).toPrecision(12)))
+    }
+
+    function trendPeriod(point) {
+      return point.from === point.to ? point.from : `${point.from} 至 ${point.to}`
+    }
+
+    function OverviewTrend({ trend, metric, setMetric }) {
+      const [selection, select] = useState('')
+      const pointRefs = useRef([])
+      const points = trend?.points ?? []
+      const granularity = { day: '按日', month: '按月', year: '按年' }[trend?.granularity]
+      const dated = points.some(point => point.sessions > 0)
+      const delay = metric === 'averageTurnMs'
+      const largest = Math.max(0, ...points.map(point => point[metric] ?? 0))
+      const scale = delay && largest >= 1000 ? 1000 : 1
+      const unit = scale === 1000 ? '秒' : trendMetrics[metric].unit
+      const ticks = trendAxis(largest / scale, !delay || scale === 1)
+      const ceiling = ticks.at(-1)
+      const axisFormat = new Intl.NumberFormat(undefined, ceiling >= 10000 ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: 3 })
+      const exactFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
+      const formatPoint = point => Number.isFinite(point[metric]) ? `${exactFormat.format(point[metric] / scale)} ${unit}` : '无记录'
+      const hasValues = points.some(point => Number.isFinite(point[metric]) && point.sessions > 0)
+      const selectedIndex = points.findIndex(point => point.key === selection)
+      const active = selectedIndex >= 0 ? selectedIndex : Math.max(0, points.findLastIndex(point => point.sessions > 0 && Number.isFinite(point[metric])))
+      const current = points[active]
+      const dateMark = point => trend.granularity === 'day' ? point.from.slice(5).replace('-', '/') : point.key
+      function move(event, index) {
+        const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: points.length - 1 }[event.key]
+        if (next === undefined) return
+        event.preventDefault()
+        const position = Math.min(points.length - 1, Math.max(0, next))
+        select(points[position].key)
+        pointRefs.current[position]?.focus()
+      }
+      return h(PanelSection, { title: '日期趋势', headingActions: h('div', { className: 'dpt-toolbar-right dpt-dashboard-filters' },
+        pick('趋势指标', metric, setMetric, Object.entries(trendMetrics).map(([key, item]) => option(key, item.label)))) },
+      h('figure', { className: 'dpt-card dpt-trend', 'aria-label': `${trendMetrics[metric].label}趋势` },
+        h('figcaption', { className: 'dpt-trend-heading' },
+          muted(trend?.from ? `${trend.from} 至 ${trend.to} · ${granularity}` : '无可绘制的日期'),
+          h('span', { className: 'dpt-trend-unit' }, `单位：${unit}`)),
+        !dated || !hasValues ? muted(dated ? '所选范围内没有这一指标的记录。' : '所选范围内没有可按日期展示的会话。', { role: 'status' })
+          : h(React.Fragment, null,
+            h('div', { className: 'dpt-trend-grid' },
+              h('div', { className: 'dpt-trend-axis', 'aria-hidden': true }, ticks.map(tick => h('span', { key: tick, style: { bottom: `${tick / ceiling * 100}%` } }, axisFormat.format(tick)))),
+              h('div', { className: 'dpt-trend-plot' },
+                ticks.map(tick => h('span', { key: tick, 'aria-hidden': true, className: 'dpt-trend-guide', style: { bottom: `${tick / ceiling * 100}%` } })),
+                h('div', { role: 'group', 'aria-label': '趋势数据点，使用方向键查看', className: 'dpt-trend-points', style: { '--dpt-trend-count': points.length } },
+                  points.map((point, index) => h('button', {
+                    key: point.key, type: 'button', className: 'dpt-trend-point', ref: node => { pointRefs.current[index] = node },
+                    tabIndex: index === active ? 0 : -1, 'aria-pressed': index === active,
+                    'aria-label': `${trendPeriod(point)}，${formatPoint(point)}`, title: `${trendPeriod(point)} · ${formatPoint(point)}`,
+                    onClick: () => select(point.key), onKeyDown: event => move(event, index),
+                  }, Number.isFinite(point[metric]) && h('span', {
+                    className: delay ? 'dpt-trend-dot' : 'dpt-trend-bar', 'data-zero': point[metric] === 0 || undefined,
+                    style: { '--dpt-trend-height': `${point[metric] / scale / ceiling * 100}%` }, 'aria-hidden': true,
+                  }))))),
+              h('div', { className: 'dpt-trend-dates', 'aria-hidden': true }, h('span', null, dateMark(points[0])),
+                points.length >= 5 && h('span', null, dateMark(points[Math.floor((points.length - 1) / 2)])),
+                points.length > 1 && h('span', null, dateMark(points.at(-1))))),
+            h('div', { className: 'dpt-drawer-bar dpt-trend-reading' },
+              h('div', { className: 'dpt-actions', role: 'status' }, muted(trendPeriod(current)),
+                h('strong', null, formatPoint(current)), delay && muted(`${analysisNumber(current.timedTurns)} 个计时轮次`)),
+              points.length > 1 && h('div', { className: 'dpt-actions' },
+                iconButton('上一个时间点', 'chevron-left', () => select(points[active - 1].key), { className: 'dpt-row-icon-btn', disabled: active === 0 }),
+                iconButton('下一个时间点', 'chevron-right', () => select(points[active + 1].key), { className: 'dpt-row-icon-btn', disabled: active === points.length - 1 })))),
+        muted([
+          '按会话首条可见事件的日期归组，缺少事件时间时取创建日期',
+          delay && '按有计时的轮次计算平均值',
+          metric === 'totalTokens' && '空白表示无 Token 记录',
+          trend?.sparse && '仅展示有会话记录的年份',
+          trend?.undated?.sessions > 0 && `${analysisNumber(trend.undated.sessions)} 个日期未知的会话计入摘要，可在按日期分组核对`,
+        ].filter(Boolean).join(' · '))))
+    }
+
+    function OverviewPanel({ sessionList, navigation }) {
       const [state, setState] = useState({ loading: true })
       const [selected, setSelected] = useState(null)
       const [view, setView] = useState('groups')
       const [filters, setFilters] = useState({})
       const [showFilters, setShowFilters] = useState(false)
-      const [timeRange, setTimeRange] = useState('all')
+      const [timeRange, setTimeRange] = useState('30')
       const [revision, setRevision] = useState(0)
+      const [trendMetric, setTrendMetric] = useState('sessions')
       const [rankBy, setRankBy] = useState('tokens')
       const [groupBy, setGroupBy] = useState('Date')
       const groups = useDisclosure()
@@ -1419,18 +1541,20 @@ window.__ModuleLoader__.load({
         const controller = new AbortController()
         setState(previous => ({ ...previous, loading: true, error: '' }))
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-        const start = new Date()
+        const today = new Date()
+        const start = new Date(today)
         if (timeRange !== 'all') start.setDate(start.getDate() - (Number(timeRange) - 1))
-        const dateFrom = timeRange === 'all' ? undefined : `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`
-        request('session-analysis', { action: 'summary', limit: 200, timeZone, dateFrom, ...filters }, controller.signal).then(result => {
+        const range = timeRange === 'all' ? {} : { dateFrom: dashboardDateKey(start.toISOString(), timeZone), dateTo: dashboardDateKey(today.toISOString(), timeZone) }
+        request('session-analysis', { action: 'summary', limit: 200, timeZone, ...range, ...filters }, controller.signal).then(result => {
           if (!controller.signal.aborted) setState({ loading: false, ...result })
         }).catch(error => {
           if (!controller.signal.aborted) setState(previous => ({ ...previous, loading: false, error: error.message }))
         })
         return () => controller.abort()
       }, [filters, revision, timeRange])
+      const hasResult = state.totals && !state.loading && !state.error
       const filter = (label, key, choices) => pick(label, filters[key] ?? '', value => setFilters(previous => ({ ...previous, [key]: value })), [
-        option('', label), ...(choices ?? []).map(item => option(item.key, item.key === 'unknown' ? '未知' : item.label)),
+        option('', label), ...(choices ?? []).map(item => option(item.key, item.key === 'unknown' ? '未知' : key === 'workspaceId' ? workspaceTitle({ title: item.label }) : item.label)),
       ])
       const total = state.totals ?? {}
       const rankedValue = item => rankBy === 'errors' ? item.toolErrors + item.turnErrors
@@ -1441,60 +1565,65 @@ window.__ModuleLoader__.load({
       const items = [...(state[`by${groupBy}`] ?? [])]
       if (groupBy === 'Date') items.sort((a, b) => a.key === 'unknown' ? 1 : b.key === 'unknown' ? -1 : b.key.localeCompare(a.key))
       const filtersApplied = ['date', 'provider', 'model'].filter(key => filters[key]).length
+      const routeFiltered = Boolean(filters.provider || filters.model)
       const scope = [
-        state.truncated && '仅统计最近创建的 200 个会话', state.partialCount > 0 && `${state.partialCount} 个会话的事件已截断`,
+        state.truncated && '从最近创建的 200 个会话取样', state.partialCount > 0 && `${state.partialCount} 个会话的事件已截断`,
         state.unavailableCount > 0 && `${state.unavailableCount} 个会话的日志不可用`,
       ].filter(Boolean)
       return h('div', { className: 'dpt-panel', 'aria-busy': state.loading },
         h('div', { className: 'dpt-analysis-tools' },
           h('div', { className: 'dpt-toolbar' },
-            h(Segmented, { label: '分析视图', value: view, onChange: setView, items: [
-              { value: 'groups', label: '分组' }, { value: 'sessions', label: '会话排行' }, { value: 'tools', label: '工具排行' },
-            ] }),
+            muted(`浏览器时区 · ${Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}`),
             h('div', { className: 'dpt-toolbar-right dpt-dashboard-filters' },
               pick('时间范围', timeRange, value => { setTimeRange(value); setFilters(previous => ({ ...previous, date: '' })) }, [
                 option('all', '不限时间'), option('7', '最近 7 天'), option('30', '最近 30 天'), option('90', '最近 90 天'),
               ]),
               filter('全部工作区', 'workspaceId', state.options?.workspaces),
               button(filtersApplied ? `筛选 (${filtersApplied})` : '筛选', () => setShowFilters(value => !value), { 'aria-expanded': showFilters, 'aria-controls': filterId }),
-              iconButton('刷新会话统计', 'refresh-cw', () => setRevision(value => value + 1), { disabled: state.loading, iconClass: state.loading ? 'dpt-spin' : '' }))),
+              iconButton('刷新概览', 'refresh-cw', () => setRevision(value => value + 1), { disabled: state.loading, iconClass: state.loading ? 'dpt-spin' : '' }))),
           h('div', { id: filterId, hidden: !showFilters, className: 'dpt-actions dpt-dashboard-filters' },
             filter('全部日期', 'date', [...(state.options?.dates ?? [])].sort((a, b) => a.key === 'unknown' ? 1 : b.key === 'unknown' ? -1 : b.key.localeCompare(a.key))), filter('全部 Provider', 'provider', state.options?.providers), filter('全部模型', 'model', state.options?.models))),
         state.error && feedback(state.error, true),
-        state.loading && !state.totals && empty('正在读取会话分析…'),
-        state.totals && h(React.Fragment, null,
+        state.loading && empty('正在读取概览数据…'),
+        hasResult && h(React.Fragment, null,
+          routeFiltered && muted('Token 统计符合筛选的模型请求，其余指标按匹配会话统计。'),
           h(PanelSection, { title: '会话统计', summary: scope.join(' · ') },
             h('div', { className: 'dpt-card' },
               h(DataFacts, { className: 'dpt-data-overview', items: [
-                ['会话', analysisNumber(state.sessionCount)], ['Token 总量', analysisNumber(total.totalTokens)],
+                ['会话数', analysisNumber(state.sessionCount)], ['Token 总量', analysisNumber(total.totalTokens)],
                 ['平均轮次耗时', analysisDuration(total.averageTurnMs)], ['工具错误', analysisNumber(total.toolErrors)],
               ] }),
               h('ul', { className: 'dpt-data-overview-details' },
-                h(DisclosureRow, { title: '统计明细', ...overview('details') }, h(AnalysisDetails, { total }))))),
+                h(DisclosureRow, { title: '统计明细', ...overview('details') }, h(AnalysisDetails, { total }),
+                  muted('按会话首条可见事件的日期归组。Token 取已记录的模型请求，平均耗时按有计时的轮次加权，工具错误计入匹配会话。'))))),
+          h(OverviewTrend, { trend: state.trend, metric: trendMetric, setMetric: setTrendMetric }),
+          h('div', { className: 'dpt-overview-detail-tools' },
+            h(Segmented, { label: '概览明细', value: view, onChange: setView, items: [
+              { value: 'groups', label: '分组明细' }, { value: 'sessions', label: '会话排行' }, { value: 'tools', label: '工具排行' },
+            ] })),
           view === 'groups' && h(PanelSection, { title: '分组明细',
             headingActions: h('div', { className: 'dpt-toolbar-right dpt-dashboard-filters' }, pick('统计分组', groupBy, setGroupBy, [
               option('Date', '按日期'), option('Workspace', '按工作区'), option('Provider', '按 Provider'), option('Model', '按模型'),
             ])) },
           (groupBy === 'Provider' || groupBy === 'Model') && muted('Token 按模型请求归属。轮次、时长与工具调用按会话统计，跨模型会话可出现在多个分组。'),
           items.length ? h('ul', { className: 'dpt-card' }, items.map(item => h(DisclosureRow, {
-            key: item.key, title: item.key === 'unknown' ? '未知' : item.label ?? item.key,
+            key: item.key, title: item.key === 'unknown' ? '未知' : groupBy === 'Workspace' ? workspaceTitle({ title: item.label ?? item.key }) : item.label ?? item.key,
             detail: `${analysisNumber(item.sessions)} 个会话 · ${analysisNumber(item.turns)} 轮`,
             trailing: item.totalTokens == null ? '—' : `${analysisNumber(item.totalTokens)} Token`, ...groups(`${groupBy}:${item.key}`),
           }, h(AnalysisDetails, { total: item })))) : empty('没有符合条件的会话。')),
           view === 'sessions' && h(PanelSection, { title: '会话排行',
             headingActions: h('div', { className: 'dpt-toolbar-right dpt-dashboard-filters' }, pick('排行指标', rankBy, setRankBy, [
-              option('tokens', 'Token 总量'), option('duration', '会话跨度'), option('errors', '异常次数'),
+              option('tokens', 'Token 总量'), option('duration', '会话跨度'), option('errors', '工具错误与异常轮次'),
             ])) },
           ranked.length ? h('ul', { className: 'dpt-card' }, ranked.map(item => h(DisclosureRow, {
             key: item.sessionId, title: sessionTitle(item),
-            detail: [item.workspace, item.model !== 'unknown' && item.model, `${item.turns} 轮`].filter(Boolean).join(' · '),
+            detail: [workspaceTitle({ title: item.workspace }), !routeFiltered && item.model !== 'unknown' && item.model, `${item.turns} 轮`].filter(Boolean).join(' · '),
             trailing: rankBy === 'duration' ? analysisDuration(rankedValue(item)) : analysisNumber(rankedValue(item)),
-            quickActions: iconButton(`执行时间线 ${sessionTitle(item)}`, 'clock', () => setSelected(item)), ...ranks(item.sessionId),
+            alwaysActions: button('执行时间线', () => setSelected(item), { className: 'dpt-row-btn', icon: 'clock' }), ...ranks(item.sessionId),
           },
-          h('div', { className: 'dpt-drawer-bar' },
-            h(DataFacts, { items: [['会话跨度', analysisDuration(item.elapsedMs)], ['输入 Token', analysisNumber(item.usage.inputTokens)],
-              ['输出 Token', analysisNumber(item.usage.outputTokens)], ['工具错误', analysisNumber(item.toolErrors)]] }),
-            button('执行时间线', () => setSelected(item), { icon: 'clock' }))))) : empty('当前指标没有可排行的记录。')),
+          h(DataFacts, { items: [['会话跨度', analysisDuration(item.elapsedMs)], ['输入 Token', analysisNumber(item.usage.inputTokens)],
+            ['输出 Token', analysisNumber(item.usage.outputTokens)], ['工具错误', analysisNumber(item.toolErrors)],
+            ['异常轮次', analysisNumber(item.turnErrors)]] })))) : empty('当前指标没有可排行的记录。')),
           view === 'tools' && h(PanelSection, { title: '工具调用排行', summary: state.toolRanking?.length === 12 ? '按调用量显示前 12 项' : undefined },
             state.toolRanking?.length ? h('ul', { className: 'dpt-card' }, state.toolRanking.map(tool => h(DisclosureRow, {
               key: tool.name, title: tool.name === 'unknown' ? '未知工具' : tool.name,
@@ -3860,7 +3989,7 @@ window.__ModuleLoader__.load({
     }
 
     function PowerTools({ useSessions, useWorkspaces, navigation, refresh, t, embedded = false }) {
-      const [tab, select] = useState('sessions')
+      const [tab, select] = useState('overview')
       const [sessionFocus, setSessionFocus] = useState('all')
       const sessionList = useSessions(identity)
       const workspaceList = useWorkspaces(identity)
@@ -3869,10 +3998,10 @@ window.__ModuleLoader__.load({
       const environmentState = useEnvironmentOverview(tab === 'environment')
       const controls = h('div', { className: 'dpt-controls' },
         h('nav', { className: 'dpt-nav', 'aria-label': '工具箱功能' },
-          [['sessions', '会话', 'message-square'], ['analysis', '分析', 'layout-grid'], ['environment', '环境', 'folder'], ['mcp', 'MCP', 'plug'], ['skills', 'Skill', 'wand-sparkles'], ['tasks', '任务与调度', 'clock']].map(([id, label, icon]) =>
+          [['overview', '概览', 'layout-grid'], ['sessions', '会话', 'message-square'], ['environment', '环境', 'folder'], ['mcp', 'MCP', 'plug'], ['skills', 'Skill', 'wand-sparkles'], ['tasks', '任务与调度', 'clock']].map(([id, label, icon]) =>
             button(label, () => select(id), { key: id, icon, className: 'dpt-tab', 'aria-pressed': tab === id }))),
         tab === 'sessions' ? h(SessionPanel, { sessionList, workspaceList, navigation, refresh, host, toast, t, initialWorkspace: sessionFocus })
-          : tab === 'analysis' ? h(SessionAnalysisPanel, { sessionList, navigation })
+          : tab === 'overview' ? h(OverviewPanel, { sessionList, navigation })
             : tab === 'environment' ? h(EnvironmentPanel, { state: environmentState, sessionList,
               openSessions: value => { setSessionFocus(value); select('sessions') },
             })

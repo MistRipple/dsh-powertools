@@ -8,7 +8,7 @@ import { enhanceDraft, extractEnhanceContext } from '../lib/enhance.js'
 import { mcpAction, mcpList } from '../lib/mcp.js'
 import { readOpenFlags, stdioFields } from '../lib/platform.js'
 import { sessionOperations } from '../lib/sessions.js'
-import { parseSkill } from '../lib/skills.js'
+import { parseSkill, skillOperations } from '../lib/skills.js'
 import { credentialOperations } from '../lib/credentials.js'
 import { jobOperations, scheduleOperations } from '../lib/tasks.js'
 import { instructionOperations } from '../lib/instructions.js'
@@ -94,6 +94,33 @@ test('MCP list never returns configured secrets and inherited entries refuse mut
   await assert.rejects(mcpAction(manager, settings, { action: 'disable', name: 'user', revision: 10 }), { status: 409 })
 })
 
+test('Skill list reports the catalog scope used for a live session and its default fallback', async () => {
+  const workspace = { path: process.cwd(), sessionIds: ['s1'] }
+  const session = {}
+  const defaultKey = {}
+  let live = true
+  let releases = 0
+  const list = skillOperations({
+    profileContext: { dir: workspace.path },
+    workspaceRegistry: { get: () => workspace },
+    agents: { get: () => live ? session : undefined },
+    skills: { list: ({ scope }) => { assert.equal(scope, defaultKey); return [] } },
+    agentPresets: {
+      serviceFor: agent => {
+        assert.equal(agent, session)
+        return { list: ({ scope }) => { assert.equal(scope, session); return [] } }
+      },
+      acquireScope: async () => ({ key: defaultKey, [Symbol.asyncDispose]: async () => { releases++ } }),
+    },
+  })
+  const signal = new AbortController().signal
+  const request = { action: 'list', workspaceId: 'work', sessionId: 's1' }
+  assert.deepEqual((await list(request, signal)).catalogScope, { kind: 'session', sessionId: 's1' })
+  live = false
+  assert.deepEqual((await list(request, signal)).catalogScope, { kind: 'default', fallback: true })
+  assert.equal(releases, 1)
+})
+
 test('Skill parser accepts DSH invocation fields and keeps custom YAML data and CRLF', () => {
   const raw = ['---', 'name: sample-skill', 'description: A description', 'custom: {keep: yes}', 'user-invocable: false', '---', '', 'Instruction'].join('\r\n')
   const { data, eol, body } = parseSkill(raw)
@@ -172,6 +199,25 @@ test('Skill repository refresh swaps cached snapshots and removal leaves install
   }
 })
 
+test('enhancement retains the human question and final answer across long tool-driven exchanges', () => {
+  const user = text => ({ type: 'user/message', surfaceOp: 'append', data: { source: { kind: 'user' }, content: [{ type: 'text', text }] } })
+  const reply = text => ({ type: 'assistant/message', surfaceOp: 'append', data: { message: {
+    id: 'reply', source: { kind: 'model', provider: 'p', model: 'm', replayState: 'private state' }, content: [{ type: 'text', text }],
+  } } })
+  const events = [user('旧问题'), reply('旧答案'), user('要修的是概览筛选'),
+    ...Array.from({ length: 8 }, (_, index) => reply(`进度 ${index}`)), reply('已定位。' + '中'.repeat(4000) + '保留上次结果。'),
+    { ...user('内部替换'), surfaceOp: { op: 'replace', startSeq: 0, endSeq: 2 } },
+    user('先只处理工作区筛选'),
+  ]
+  const { turns } = extractEnhanceContext({ session: { snapshotEvents: () => events } })
+  assert.deepEqual(turns.map(turn => turn.role), ['user', 'assistant', 'user', 'assistant', 'user'])
+  assert.equal(turns[2].content[0].text, '要修的是概览筛选')
+  assert.match(turns[3].content[0].text, /^已定位。.*….*保留上次结果。$/s)
+  assert.ok(turns[3].content[0].text.length <= 2400)
+  assert.equal(turns[4].content[0].text, '先只处理工作区筛选')
+  assert.doesNotMatch(JSON.stringify(turns), /进度|private state|内部替换/)
+})
+
 test('enhancement extracts bounded session context and selects lowest reasoning effort via prepareCall', async () => {
   const agent = {
     session: {
@@ -185,13 +231,10 @@ test('enhancement extracts bounded session context and selects lowest reasoning 
       ],
     },
   }
-  const workspaces = { list: () => [{ title: 'magi-code', path: '/work/magi-code', sessionIds: ['s1'] }] }
-  const context = extractEnhanceContext(agent, workspaces, 's1')
-  assert.equal(context.workspace, 'magi-code')
-  assert.equal(context.cwd, '/work/magi-code')
-  assert.deepEqual(context.turns, [
-    { role: 'User', text: '看一下 MCP 探测失败的原因' },
-    { role: 'Assistant', text: '主要原因是 stdio 路径未做引号转义。' },
+  const context = extractEnhanceContext(agent)
+  assert.deepEqual(context.turns.map(message => [message.role, message.content]), [
+    ['user', [{ type: 'text', text: '看一下 MCP 探测失败的原因' }]],
+    ['assistant', [{ type: 'text', text: '主要原因是 stdio 路径未做引号转义。' }]],
   ])
 
   let dispatched
@@ -220,11 +263,9 @@ test('enhancement extracts bounded session context and selects lowest reasoning 
     context,
   )
   assert.equal(dispatched.reasoningEffort, 'off')
-  assert.deepEqual(dispatched.messages, [{ role: 'user', content: [{ type: 'text', text: '顺手修一下上面那个问题' }] }])
-  assert.match(dispatched.system, /<session_context>/)
-  assert.match(dispatched.system, /Workspace: magi-code/)
-  assert.match(dispatched.system, /stdio 路径未做引号转义/)
-  assert.doesNotMatch(dispatched.system, /secret chain|internal card|internal model change/)
+  assert.deepEqual(dispatched.messages, [...context.turns, { role: 'user', content: [{ type: 'text', text: '顺手修一下上面那个问题' }] }])
+  assert.doesNotMatch(dispatched.system, /magi-code|stdio|<session_context>/)
+  assert.doesNotMatch(JSON.stringify(dispatched.messages), /secret chain|internal card|internal model change/)
   assert.deepEqual(result, {
     text: '目标：修复 stdio 路径引号转义导致的 MCP 探测失败。',
     model: 'DeepSeek-V4.1-Flash',

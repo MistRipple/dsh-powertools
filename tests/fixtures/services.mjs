@@ -18,12 +18,24 @@ const server = createServer(async (request, response) => {
     return
   }
   if (request.url !== '/v1/messages') { response.writeHead(404).end(); return }
-  const text = body.messages.flatMap(message => message.content).map(part => part.text ?? '').join('\n')
+  // The provider can combine consecutive user messages into one array of text blocks.
+  function lastText(message) {
+    const content = message?.content
+    return typeof content === 'string' ? content : content?.findLast(part => part.type === 'text')?.text ?? ''
+  }
+  const draft = lastText(body.messages.at(-1))
   const enhancement = JSON.stringify(body.system).includes('Rewrite the user')
-  if (modelLog) await appendFile(modelLog, `${JSON.stringify({ enhancement, text, system: body.system, messages: body.messages, tools: body.tools })}\n`)
-  if (enhancement && text.includes('模拟失败')) { response.writeHead(400).end('{"error":{"message":"fixture failure"}}'); return }
-  if (enhancement && text.includes('模拟慢速')) await new Promise(resolve => setTimeout(resolve, 2000))
-  const result = enhancement ? `目标：${text.trim()}\n交付物：待确认。` : '隔离测试会话回复。'
+  if (modelLog) await appendFile(modelLog, `${JSON.stringify({ enhancement, text: draft, system: body.system, messages: body.messages, tools: body.tools })}\n`)
+  if (enhancement && draft.includes('模拟失败')) { response.writeHead(400).end('{"error":{"message":"fixture failure"}}'); return }
+  if (enhancement && draft.includes('模拟慢速')) await new Promise(resolve => setTimeout(resolve, 2000))
+  const replyText = '隔离测试会话回复。'
+  let result = replyText
+  if (enhancement) {
+    const priorReply = body.messages.at(-2)
+    const hasReference = draft === '顺手补充上面回复的细节' && priorReply?.role === 'assistant' && lastText(priorReply) === replyText
+    const target = hasReference ? `补充「${replyText}」的细节` : draft.trim()
+    result = `目标：${target}\n交付物：待确认。`
+  }
   const overviewSample = process.env.DSH_SMOKE_DASHBOARDS_ONLY === '1' && !enhancement
   const events = [
     { type: 'message_start', message: { id: 'msg_powertools', model: body.model, usage: { input_tokens: overviewSample ? 1_250_000 : 10, output_tokens: 0 } } },

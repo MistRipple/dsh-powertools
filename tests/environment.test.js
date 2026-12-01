@@ -62,6 +62,31 @@ test('environment overview exposes preset and revision evidence without declarat
   }
 })
 
+test('environment overview keeps path members and child-only registrations drillable', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'dpt-environment-members-'))
+  const workspacePath = path.join(root, 'project')
+  await mkdir(workspacePath)
+  try {
+    const context = fixtureContext({ root, workspacePath })
+    context.get('sessions').list = () => []
+    context.get('workspaceRegistry').archivedSessionIds = ['archived-root']
+    context.get('workspaceRegistry').list = () => [{ workspaceId: 'ws1', title: 'Project', path: workspacePath, sessionIds: [] }]
+    context.get('sessionPersistence').list = async () => [
+      { header: { id: 'archived-root', createdAt: 1000, cwd: workspacePath }, sizeBytes: 5, location: { kind: 'jsonl', path: path.join(root, 'archived.jsonl') } },
+      { header: { id: 'child-only', createdAt: 1100, cwd: workspacePath, parentSession: 'archived-root', origin: 'subagent' }, sizeBytes: 7, location: { kind: 'jsonl', path: path.join(root, 'child.jsonl') } },
+    ]
+    const result = await environmentOperations(context)({ action: 'list' }, new AbortController().signal)
+    assert.deepEqual(result.workspaces[0].sessionIds, ['archived-root', 'child-only'])
+    assert.equal(result.workspaces[0].sessionCount, 2)
+    assert.equal(result.workspaces[0].activeCount, 0)
+    assert.equal(result.workspaces[0].archivedCount, 1)
+    assert.equal(result.workspaces[0].childCount, 1)
+    assert.equal(result.orphan.sessionCount, 0)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('environment overview distinguishes missing registered folders from orphaned registrations', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'dpt-environment-missing-'))
   const missing = path.join(root, 'missing')

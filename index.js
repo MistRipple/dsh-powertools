@@ -1,7 +1,8 @@
 import { RequestError } from './lib/errors.js'
 import { mcpAction, mcpList } from './lib/mcp.js'
 import { skillOperations } from './lib/skills.js'
-import { enhanceDraft, extractEnhanceContext } from './lib/enhance.js'
+import { enhanceDraft } from './lib/enhance.js'
+import { readEnhanceContext } from './lib/enhance-history.js'
 import { sessionOperations } from './lib/sessions.js'
 import { workspaceOperations } from './lib/workspaces.js'
 import { credentialOperations } from './lib/credentials.js'
@@ -51,10 +52,10 @@ export function apply(ctx) {
   feature('instructions', ['workspaceRegistry', 'profileContext'], instructionOperations)
   feature('jobs', ['jobs', 'sessions'], jobOperations)
   feature('schedule', ['schedule'], scheduleOperations)
-  feature('enhance', ['llm', 'agentDefaultModel', 'agents'], child => (body, signal) => {
+  feature('enhance', ['llm', 'agentDefaultModel', 'agents'], child => async (body, signal) => {
     const agent = typeof body.sessionId === 'string' ? child.agents.get(body.sessionId) : undefined
     const selection = agent?.model.current() ?? child.agentDefaultModel.currentSelection()
-    const context = extractEnhanceContext(agent, child.get('workspaceRegistry'), body.sessionId)
+    const context = await readEnhanceContext(agent, child.get('sessionQuery'), body.sessionId, signal)
     return enhanceDraft(child.llm, selection, body.draft, signal, undefined, context)
   })
 

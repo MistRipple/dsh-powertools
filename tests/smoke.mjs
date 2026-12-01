@@ -110,7 +110,7 @@ smoke: try {
   assert.equal(await realpath(path.join(home, 'profiles', profile, 'node_modules', manifest.name)), await realpath(repo))
   page.on('pageerror', error => pageErrors.push(error.message))
   const button = (name, parent = page) => parent.getByRole('button', { name, exact: true })
-  const seg = (prefix, parent = page) => parent.locator('.dpt-seg-btn').filter({ hasText: new RegExp(`^${prefix}`) })
+  const seg = (prefix, parent = page) => parent.locator('.dpt-seg-btn:visible').filter({ hasText: new RegExp(`^${prefix}`) })
   const dialog = page.getByRole('dialog')
   const toast = page.locator('.dpt-toast')
   const composer = page.locator('[contenteditable="true"][role="textbox"]').first()
@@ -125,12 +125,19 @@ smoke: try {
   assert.equal(await enhance.isDisabled(), true)
   await checkEnhanceButton(enhance)
   const mainPanel = page.locator('.dpt-page')
+  const activePanel = mainPanel.locator('.dpt-tab-panel:visible')
   async function screenshot(label) {
     if (!screenDirectory) return
     await mkdir(screenDirectory, { recursive: true })
     await page.screenshot({ animations: 'disabled', path: path.join(screenDirectory, `${profile}-${expectedVersion}-${label}.png`) })
   }
   if (!enhanceOnly) {
+    let updateChecks = 0
+    function countUpdateChecks(request) {
+      if (request.method() !== 'POST' || !request.url().endsWith('/api/dsh-powertools')) return
+      if (request.postDataJSON()?.feature === 'update-check') updateChecks++
+    }
+    page.on('request', countUpdateChecks)
     await page.getByRole('button', { name: /^(插件|Plugins)$/ }).click()
     const bundleCard = page.locator('[data-plugin-package="dsh-powertools"]')
     await bundleCard.getByText(/^(DSH 工具箱|DSH PowerTools)$/).click()
@@ -138,6 +145,7 @@ smoke: try {
     await button('概览', embedded).waitFor()
     assert.equal(await button('概览', embedded).getAttribute('aria-pressed'), 'true')
     await embedded.getByRole('region', { name: '日期趋势' }).waitFor()
+    assert.equal(await embedded.locator('.dpt-version').count(), 0)
     await button('会话', embedded).click()
     await seg('未归档', embedded).waitFor()
     assert.equal(await embedded.locator('h1').count(), 0)
@@ -165,7 +173,10 @@ smoke: try {
         return parseFloat(css.paddingTop) === 28 + (parseFloat(css.getPropertyValue('--dsh-frame-top-clearance')) || 0)
       }), true)
     }
+    assert.equal(await mainPanel.locator('.dpt-version').count(), 0)
     await page.getByText(/^(新会话|New [Ss]ession)$/).first().click()
+    page.off('request', countUpdateChecks)
+    assert.equal(updateChecks, 0, 'opening either toolbox entry must not request an update check')
     console.log('PASS Sidebar and bundle configuration entry, clean header without diagnostic noise, and container sizing')
   }
   const api = (feature, payload = {}) => page.evaluate(async ({ feature, payload }) => {
@@ -197,11 +208,11 @@ smoke: try {
     await button('工具箱').click()
     await button('Skill', mainPanel).click()
     await button('仓库管理', mainPanel).click()
-    const repoRow = mainPanel.locator('.dpt-row').filter({ has: button(repoName) })
+    const repoRow = activePanel.locator('.dpt-row').filter({ has: button(repoName) })
     await button(repoName, repoRow).click()
-    await mainPanel.getByLabel('仓库 Skill 安装位置').selectOption('personal')
+    await activePanel.getByLabel('仓库 Skill 安装位置').selectOption('personal')
     await button(`安装 ${skillName}`, repoRow).click()
-    const installedRow = mainPanel.locator('.dpt-row').filter({ has: button(skillName) })
+    const installedRow = activePanel.locator('.dpt-row').filter({ has: button(skillName) })
     await installedRow.waitFor()
     const localPath = path.join(home, 'skills', skillName, 'SKILL.md')
     const initialText = await readFile(localPath, 'utf8')
@@ -267,7 +278,8 @@ smoke: try {
   await checkEnhanceButton(enhance)
   await undoEnhancement.click()
   await checkDraft('整理季度销售数据，保留原始文件。\n输出按地区汇总。')
-  const lines = (await readFile(modelRequests, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+  const readModelRequests = async () => (await readFile(modelRequests, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+  const lines = await readModelRequests()
   assert.equal(lines.length, 1)
   assert.equal(lines[0].messages.length, 1)
   assert.equal(lines[0].messages[0].role, 'user')
@@ -286,7 +298,7 @@ smoke: try {
   const spinner = cancelEnhancement.locator('svg')
   assert.notEqual(await spinner.evaluate(node => getComputedStyle(node).animationName), 'none')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  assert.equal(await spinner.evaluate(node => getComputedStyle(node).animationName), 'none')
+  assert.notEqual(await spinner.evaluate(node => getComputedStyle(node).animationName), 'none')
   await page.emulateMedia({ reducedMotion: null })
   await cancelEnhancement.click()
   await enhance.waitFor()
@@ -303,16 +315,17 @@ smoke: try {
   await page.getByText('隔离测试会话回复。', { exact: true }).last().waitFor({ timeout: 20_000 })
   await composer.fill('顺手补充上面回复的细节')
   await enhance.click()
-  await checkDraft('目标：顺手补充上面回复的细节\n交付物：待确认。')
+  await checkDraft('目标：补充「隔离测试会话回复。」的细节\n交付物：待确认。')
   assert.match(await undoEnhancement.getAttribute('title') ?? '', /参考最近 2 条上下文/)
-  const contextualLog = (await readFile(modelRequests, 'utf8')).trim().split('\n').map(line => JSON.parse(line)).at(-1)
+  const contextualLog = (await readModelRequests()).at(-1)
   assert.equal(contextualLog.enhancement, true)
-  assert.equal(contextualLog.messages.length, 1)
   assert.equal(contextualLog.text, '顺手补充上面回复的细节')
-  const contextualSystem = JSON.stringify(contextualLog.system)
-  assert.match(contextualSystem, /<session_context>/)
-  assert.match(contextualSystem, /工具箱会话验证 A/)
-  assert.match(contextualSystem, /隔离测试会话回复。/)
+  const conversation = log => log.messages.flatMap(({ role, content }) =>
+    (Array.isArray(content) ? content : [content]).map(block => [role, typeof block === 'string' ? block : block.text]))
+  assert.deepEqual(conversation(contextualLog), [
+    ['user', '工具箱会话验证 A'], ['assistant', '隔离测试会话回复。'], ['user', '顺手补充上面回复的细节'],
+  ])
+  assert.deepEqual(contextualLog.system, lines[0].system)
   await undoEnhancement.click()
   await checkDraft('顺手补充上面回复的细节')
   await composer.fill('模拟慢速并切换会话')
@@ -322,6 +335,15 @@ smoke: try {
   await setTimeout(2300)
   assert.equal(await dialog.count(), 0)
   await screenshot('composer-enhance')
+  await composer.fill('顺手补充上面回复的细节')
+  await enhance.click()
+  await checkDraft('目标：顺手补充上面回复的细节\n交付物：待确认。')
+  const isolatedLog = (await readModelRequests()).at(-1)
+  assert.equal(isolatedLog.enhancement, true)
+  assert.deepEqual(conversation(isolatedLog), [['user', '顺手补充上面回复的细节']])
+  assert.deepEqual(isolatedLog.system, lines[0].system)
+  assert.doesNotMatch(await undoEnhancement.getAttribute('title') ?? '', /参考最近/)
+  await composer.fill('')
   console.log('PASS Enhance matches Send circle, size and alignment with opaque light/dark fill, animation, direct replace, undo, cancel and draft protection')
   if (enhanceOnly) {
     assert.deepEqual(pageErrors, [])
@@ -330,13 +352,26 @@ smoke: try {
   }
 
   if (dashboardsOnly) {
+    const reads = new Map()
+    const contentSearchRequests = []
+    page.on('request', request => {
+      if (request.method() !== 'POST' || !request.url().endsWith('/api/dsh-powertools')) return
+      const payload = request.postDataJSON()
+      const { feature, action } = payload
+      if (action === 'summary' || action === 'list') reads.set(feature, (reads.get(feature) ?? 0) + 1)
+      if (feature === 'sessions' && action === 'search') contentSearchRequests.push(payload.query)
+    })
+    const requestCount = feature => reads.get(feature) ?? 0
     await button('工具箱').click()
+    await activePanel.getByRole('heading', { name: '会话统计' }).waitFor()
+    assert.deepEqual([...reads], [['session-analysis', 1]])
+    assert.equal(await mainPanel.locator('.dpt-tab-panel').count(), 1)
     const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
     const sample = await api('session-analysis', { action: 'summary', timeZone })
     assert.equal(sample.status, 200, JSON.stringify(sample.value))
     const session = sample.value.sessions.find(item => item.turns > 0 && item.cwd === sessionWorkspace)
     assert.ok(session?.workspaceId)
-    const targetSession = mainPanel.locator(`li[data-session-id="${session.sessionId}"]`)
+    const targetSession = activePanel.locator(`li[data-session-id="${session.sessionId}"]`)
     const restoredWorkspaceId = session.workspaceId
     const toolboxTabs = mainPanel.getByRole('navigation', { name: '工具箱功能' })
     assert.equal(await toolboxTabs.getByRole('button').first().innerText(), '概览')
@@ -345,7 +380,7 @@ smoke: try {
     await mainPanel.getByRole('heading', { name: '会话统计' }).waitFor()
     const analytics = await api('session-analysis', { action: 'summary', sessionIds: [session.sessionId], timeZone })
     assert.equal(analytics.status, 200, JSON.stringify(analytics.value))
-    const stats = mainPanel.getByRole('region', { name: '会话统计', exact: true })
+    const stats = activePanel.getByRole('region', { name: '会话统计', exact: true })
     const statsToggle = button('统计明细', stats)
     await statsToggle.waitFor()
     if (!desktop) {
@@ -353,14 +388,14 @@ smoke: try {
       await until(() => page.locator('body').evaluate(node => !node.hasAttribute('data-ds-dark-theme')), 'analysis light theme')
     }
     assert.equal(await statsToggle.getAttribute('aria-expanded'), 'false')
-    const trend = mainPanel.getByRole('region', { name: '日期趋势' })
+    const trend = activePanel.getByRole('region', { name: '日期趋势' })
     const trendMetric = trend.getByRole('combobox', { name: '趋势指标' })
     const points = trend.locator('.dpt-trend-point')
     const reading = trend.locator('.dpt-trend-reading')
-    const timeRange = mainPanel.getByRole('combobox', { name: '时间范围' })
+    const timeRange = activePanel.getByRole('combobox', { name: '时间范围' })
     assert.equal(await timeRange.inputValue(), '30')
     await until(async () => await points.count() === 30, '30-day overview chart')
-    const groups = mainPanel.getByRole('region', { name: '分组明细', exact: true })
+    const groups = activePanel.getByRole('region', { name: '分组明细', exact: true })
     assert.ok(await stats.evaluate(element => element.getBoundingClientRect().top < element.parentElement.querySelector('figure').getBoundingClientRect().top))
     assert.ok(await trend.evaluate(element => element.getBoundingClientRect().top < element.parentElement.querySelector('.dpt-overview-detail-tools').getBoundingClientRect().top))
     await screenshot('overview-light')
@@ -375,7 +410,7 @@ smoke: try {
     assert.equal(await points.last().getAttribute('aria-pressed'), 'true')
     const matchingDay = sample.value.byDate.find(group => group.key === session.date)
     const formattedNumber = value => page.evaluate(value => new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(value), value)
-    const workspaceSelect = mainPanel.getByRole('combobox', { name: '全部工作区' })
+    const workspaceSelect = activePanel.getByRole('combobox', { name: '全部工作区' })
     await workspaceSelect.selectOption(restoredWorkspaceId)
     const filtered = await api('session-analysis', { action: 'summary', timeZone, workspaceId: restoredWorkspaceId, dateFrom: session.date, dateTo: session.date })
     assert.equal(filtered.status, 200)
@@ -399,17 +434,104 @@ smoke: try {
     await trendMetric.selectOption('toolErrors')
     await reading.getByText(`${matchingDay.toolErrors} 次`, { exact: true }).waitFor()
     const filters = mainPanel.getByRole('button', { name: /^筛选(?: \(\d+\))?$/ })
-    assert.equal(await mainPanel.getByRole('combobox', { name: '全部模型' }).count(), 0)
+    assert.equal(await activePanel.getByRole('combobox', { name: '全部模型' }).count(), 0)
     await filters.click()
-    const modelFilter = mainPanel.getByRole('combobox', { name: '全部模型' })
+    const modelFilter = activePanel.getByRole('combobox', { name: '全部模型' })
     await modelFilter.waitFor()
-    await mainPanel.getByRole('combobox', { name: '全部 Provider' }).waitFor()
+    await activePanel.getByRole('combobox', { name: '全部 Provider' }).waitFor()
     const model = sample.value.options.models.find(item => item.key !== 'unknown')
     assert.ok(model)
+    // Keep the previous report mounted while two filter requests are in flight.
+    const delayedOverview = await page.evaluateHandle(() => {
+      const original = window.fetch
+      const pending = []
+      const calls = []
+      let failNext = false
+      window.fetch = function (input, init) {
+        if (input === 'api/dsh-powertools' && init?.method === 'POST') {
+          const payload = JSON.parse(init.body)
+          if (payload.feature === 'session-analysis' && payload.action === 'summary') {
+            calls.push(payload)
+            if (failNext) {
+              failNext = false
+              return Promise.resolve(new Response(JSON.stringify({ error: '模拟筛选读取失败' }), {
+                status: 502, headers: { 'content-type': 'application/json' },
+              }))
+            }
+            // Deliver even cancelled requests so the test exercises the stale-response guard.
+            return new Promise((resolve, reject) => pending.push(async () => {
+              try {
+                const response = await original.call(this, input, { ...init, signal: undefined })
+                resolve(Response.json(await response.json(), { status: response.status }))
+              } catch (error) { reject(error) }
+            }))
+          }
+        }
+        return original.call(this, input, init)
+      }
+      return {
+        pending, calls,
+        setFailNext() { failNext = true },
+        release(index) { return pending[index]() },
+        restore() { window.fetch = original },
+      }
+    })
+    const analysisPanel = activePanel.locator('.dpt-panel').first()
+    if (await statsToggle.getAttribute('aria-expanded') !== 'true') await statsToggle.click()
+    const retainedPointCount = await points.count()
+    const retainedFactCount = await stats.locator('.dpt-data-overview dd').count()
+    assert.ok(retainedFactCount >= 4)
     await modelFilter.selectOption(model.key)
-    await mainPanel.getByText('Token 统计符合筛选的模型请求，其余指标按匹配会话统计。', { exact: true }).waitFor()
+    await until(async () => await delayedOverview.evaluate(state => state.calls.length) === 1, 'first delayed overview filter request')
+    await until(async () => await analysisPanel.getAttribute('aria-busy') === 'true', 'overview shows filter loading')
+    await activePanel.getByText('正在更新筛选结果…', { exact: false }).waitFor()
+    assert.equal(await stats.getAttribute('aria-label'), '会话统计')
+    assert.equal(await statsToggle.getAttribute('aria-expanded'), 'true')
+    assert.equal(await points.count(), retainedPointCount)
+    assert.equal(await stats.locator('.dpt-data-overview dd').count(), retainedFactCount)
+    assert.equal(await modelFilter.inputValue(), model.key)
     await modelFilter.selectOption('')
-    const exactDate = mainPanel.getByRole('combobox', { name: '全部日期' })
+    await until(async () => await delayedOverview.evaluate(state => state.calls.length) === 2, 'second delayed overview filter request')
+    assert.equal(await analysisPanel.getAttribute('aria-busy'), 'true')
+    assert.equal(await statsToggle.getAttribute('aria-expanded'), 'true')
+    assert.equal(await points.count(), retainedPointCount)
+    assert.equal(await stats.locator('.dpt-data-overview dd').count(), retainedFactCount)
+    assert.equal(await modelFilter.inputValue(), '')
+    // Resolve the newest request first. The stale, aborted request must not win afterward.
+    await delayedOverview.evaluate(state => state.release(1))
+    await until(async () => await analysisPanel.getAttribute('aria-busy') === 'false', 'latest overview filter result')
+    assert.equal(await modelFilter.inputValue(), '')
+    assert.equal(await points.count(), retainedPointCount)
+    await delayedOverview.evaluate(state => state.release(0))
+    await setTimeout(100)
+    assert.equal(await modelFilter.inputValue(), '')
+    await delayedOverview.evaluate(state => state.setFailNext())
+    await modelFilter.selectOption(model.key)
+    await until(async () => await delayedOverview.evaluate(state => state.calls.length) === 3, 'failed overview filter request')
+    await activePanel.getByText(/更新失败，仍显示上次结果。模拟筛选读取失败/).waitFor()
+    assert.equal(await analysisPanel.getAttribute('aria-busy'), 'false')
+    assert.equal(await points.count(), retainedPointCount)
+    assert.equal(await statsToggle.getAttribute('aria-expanded'), 'true')
+    await button('刷新概览', activePanel).click()
+    await until(async () => await delayedOverview.evaluate(state => state.calls.length) === 4, 'overview retry request')
+    await activePanel.getByText('正在更新筛选结果…', { exact: false }).waitFor()
+    await delayedOverview.evaluate(state => state.release(2))
+    await until(async () => await analysisPanel.getAttribute('aria-busy') === 'false', 'overview retry result')
+    assert.equal(await activePanel.getByText(/更新失败，仍显示上次结果。模拟筛选读取失败/).count(), 0)
+    assert.equal(await modelFilter.inputValue(), model.key)
+    await delayedOverview.evaluate(state => state.restore())
+    await delayedOverview.dispose()
+    assert.equal(await statsToggle.getAttribute('aria-expanded'), 'true')
+    await statsToggle.click()
+    await stats.getByText('Token 统计符合筛选的模型请求，其余指标按匹配会话统计。', { exact: true }).waitFor()
+    await trend.getByText('按匹配会话的完整记录统计。', { exact: true }).waitFor()
+    await trendMetric.selectOption('totalTokens')
+    await trend.getByText('仅计入符合筛选的模型请求用量。', { exact: true }).waitFor()
+    await seg('工具排行', mainPanel).click()
+    await activePanel.getByRole('region', { name: '工具调用排行' }).getByText('包含匹配会话中的全部工具调用。', { exact: true }).waitFor()
+    await seg('分组明细', mainPanel).click()
+    await modelFilter.selectOption('')
+    const exactDate = activePanel.getByRole('combobox', { name: '全部日期' })
     await exactDate.selectOption(session.date)
     await until(async () => await points.count() === 1, 'exact-date overview chart')
     await filters.click()
@@ -432,11 +554,11 @@ smoke: try {
     await statsToggle.click()
     await stats.getByText('输入 Token', { exact: true }).waitFor()
     await statsToggle.click()
-    await mainPanel.getByRole('combobox', { name: '统计分组' }).selectOption('Workspace')
+    await activePanel.getByRole('combobox', { name: '统计分组' }).selectOption('Workspace')
     await groups.locator('.dpt-row .dpt-disclosure').first().waitFor()
     await seg('会话排行', mainPanel).click()
     assert.equal(await groups.count(), 0)
-    const ranking = mainPanel.getByRole('region', { name: '会话排行', exact: true })
+    const ranking = activePanel.getByRole('region', { name: '会话排行', exact: true })
     await ranking.getByRole('combobox', { name: '排行指标' }).selectOption('duration')
     await ranking.locator('.dpt-row .dpt-disclosure').first().waitFor()
     await screenshot('overview-ranking')
@@ -448,40 +570,175 @@ smoke: try {
     assert.equal(await ranking.count(), 0)
     assert.equal(analytics.value.sessionCount, 1)
     assert.ok(analytics.value.totals.turns > 0)
+    const overviewRequestCount = requestCount('session-analysis')
     await button('环境', mainPanel).click()
-    const presets = mainPanel.getByRole('list', { name: 'Agent 预设', exact: true })
+    const presets = activePanel.getByRole('list', { name: 'Agent 预设', exact: true })
     await presets.locator('.dpt-row').first().waitFor()
+    assert.equal(requestCount('environment'), 1)
+    assert.equal(await mainPanel.locator('.dpt-tab-panel').count(), 2)
+    assert.equal(await mainPanel.locator('.dpt-tab-panel[hidden]').count(), 1)
     await screenshot('environment-presets')
     await seg('工作区健康', mainPanel).click()
     assert.equal(await presets.count(), 0)
-    const registered = mainPanel.locator(`[data-environment-workspace="${restoredWorkspaceId}"]`)
+    const registered = activePanel.locator(`[data-environment-workspace="${restoredWorkspaceId}"]`)
     await registered.locator('.dpt-disclosure').click()
     await registered.getByText(sessionWorkspace, { exact: true }).waitFor()
     await screenshot('environment-workspaces')
     await button('查看会话', registered).click()
-    assert.equal(await mainPanel.getByRole('combobox', { name: '工作区', exact: true }).inputValue(), restoredWorkspaceId)
+    const sessionWorkspaceFilter = activePanel.getByRole('combobox', { name: '工作区', exact: true })
+    assert.equal(await sessionWorkspaceFilter.inputValue(), restoredWorkspaceId)
+    await sessionWorkspaceFilter.selectOption('all')
+    const sessionQuery = activePanel.getByRole('searchbox', { name: '搜索会话标题' })
+    await sessionQuery.fill('smoke-retained-search')
+    await button('概览', mainPanel).click()
+    assert.equal(await seg('工具排行', activePanel).getAttribute('aria-pressed'), 'true')
+    assert.equal(requestCount('session-analysis'), overviewRequestCount)
+    // A short viewport keeps both the filtered Sessions page and the Overview page scrollable.
+    await mainPanel.evaluate(node => { node.style.maxHeight = '180px'; node.scrollTop = 24 })
+    assert.equal(await mainPanel.evaluate(node => node.scrollTop), 24)
+    await button('会话', mainPanel).click()
+    await mainPanel.evaluate(node => { node.scrollTop = 8 })
+    assert.equal(await mainPanel.evaluate(node => node.scrollTop), 8)
+    await button('概览', mainPanel).click()
+    assert.equal(await mainPanel.evaluate(node => node.scrollTop), 24)
+    await button('会话', mainPanel).click()
+    assert.equal(await mainPanel.evaluate(node => node.scrollTop), 8)
+    await sessionQuery.fill('smoke-retained-search')
+    await button('概览', mainPanel).click()
+    await button('会话', mainPanel).click()
+    await mainPanel.evaluate(node => node.style.removeProperty('max-height'))
+    assert.equal(await sessionQuery.inputValue(), 'smoke-retained-search')
+    assert.equal(await sessionWorkspaceFilter.inputValue(), 'all')
+    const contentScope = activePanel.getByRole('combobox', { name: '搜索范围' })
+    await contentScope.selectOption('content')
+    const contentQuery = activePanel.getByRole('searchbox', { name: '搜索会话正文' })
+    const canceledQuery = 'smoke-debounced-cancel'
+    const canceledBefore = contentSearchRequests.filter(query => query === canceledQuery).length
+    await contentQuery.fill(canceledQuery)
+    await button('概览', mainPanel).click()
+    await setTimeout(350)
+    assert.equal(contentSearchRequests.filter(query => query === canceledQuery).length, canceledBefore)
+    await button('会话', mainPanel).click()
+    assert.equal(await contentQuery.inputValue(), canceledQuery)
+    const successfulQuery = '隔离测试会话回复'
+    await contentQuery.fill(successfulQuery)
+    await targetSession.waitFor({ timeout: 10_000 })
+    await targetSession.getByText(/命中：.*隔离测试会话回复/).waitFor()
+    const successfulSearchCount = contentSearchRequests.filter(query => query === successfulQuery).length
+    await button('概览', mainPanel).click()
+    await button('会话', mainPanel).click()
+    await targetSession.getByText(/命中：.*隔离测试会话回复/).waitFor()
+    await setTimeout(350)
+    assert.equal(contentSearchRequests.filter(query => query === successfulQuery).length, successfulSearchCount)
+    await button('环境', mainPanel).click()
+    await registered.getByText(sessionWorkspace, { exact: true }).waitFor()
+    await button('查看会话', registered).click()
+    assert.equal(await sessionWorkspaceFilter.inputValue(), restoredWorkspaceId)
+    assert.equal(await contentQuery.inputValue(), '')
+    assert.equal(requestCount('environment'), 1)
+    // Intercept only these reads in the isolated renderer. Desktop uses the dsh-app protocol.
+    async function mockDashboardReads(responses, errors = {}) {
+      return page.evaluateHandle(({ responses, errors }) => {
+        const fetch = window.fetch
+        const calls = {}
+        window.fetch = function (input, init) {
+          if (input === 'api/dsh-powertools' && init?.method === 'POST') {
+            const { feature, action } = JSON.parse(init.body)
+            const key = action ? `${feature}/${action}` : feature
+            calls[key] = (calls[key] ?? 0) + 1
+            if (errors[key]) return Promise.resolve(new Response(JSON.stringify({ error: errors[key] }), { status: 502, headers: { 'content-type': 'application/json' } }))
+            if (responses[key]) return Promise.resolve(new Response(JSON.stringify(responses[key]), { headers: { 'content-type': 'application/json' } }))
+          }
+          return fetch.call(this, input, init)
+        }
+        return { responses, errors, calls, restore() { window.fetch = fetch } }
+      }, { responses, errors })
+    }
+    const scheduleFixture = { id: 'smoke-schedule', title: 'Smoke schedule', kind: 'rrule', status: 'paused',
+      rrule: 'DTSTART;TZID=Pacific/Kiritimati:20260701T080000\nRRULE:FREQ=DAILY;COUNT=2', timeZone: 'Pacific/Kiritimati' }
+    const jobFixture = { id: 'smoke-job', label: 'Smoke job', kind: 'shell', status: 'completed' }
+    const mockReads = await mockDashboardReads({
+      'jobs/list': { jobs: [jobFixture] }, 'schedule/list': { schedules: [scheduleFixture] },
+    }, {
+      'session-analysis/timeline': '模拟时间线读取失败', 'session-analysis/event': '模拟事件详情读取失败',
+      'jobs/list': '模拟后台任务读取失败',
+    })
     const timelineDisclosure = targetSession.locator('.dpt-disclosure')
     if (await timelineDisclosure.getAttribute('aria-expanded') !== 'true') await timelineDisclosure.click()
     await button('执行时间线', targetSession).click()
     const timeline = page.getByRole('dialog', { name: /^执行时间线/ })
-    const firstMessage = timeline.getByRole('button', { name: '用户消息', exact: true }).first()
+    await timeline.getByText('模拟时间线读取失败', { exact: true }).waitFor()
+    await mockReads.evaluate(state => delete state.errors['session-analysis/timeline'])
+    await button('重试读取', timeline).click()
+    const eventRow = timeline.locator('li[data-event-type="user/message"]').first()
+    const firstMessage = button('用户消息', eventRow)
     await firstMessage.waitFor()
     assert.equal(await firstMessage.getAttribute('aria-expanded'), 'false')
     await firstMessage.click()
-    await timeline.getByText('工具箱会话验证 A', { exact: true }).first().waitFor()
+    await eventRow.getByText('模拟事件详情读取失败', { exact: true }).waitFor()
+    assert.equal(await eventRow.getByText('正在读取事件详情…').count(), 0)
+    await mockReads.evaluate(state => delete state.errors['session-analysis/event'])
+    await button('重试读取', eventRow).click()
+    await eventRow.getByText('工具箱会话验证 A', { exact: true }).first().waitFor()
+    await eventRow.locator('dt').getByText('本地时间', { exact: true }).waitFor()
+    assert.ok((await eventRow.locator('dd').allTextContents()).some(value => value.endsWith(` · ${timeZone}`)))
     await screenshot('execution-timeline')
     await button('关闭', timeline).click()
     await button('任务与调度', mainPanel).click()
+    const jobsError = activePanel.getByRole('alert').filter({ hasText: '后台任务读取失败：模拟后台任务读取失败' })
+    const scheduleError = activePanel.getByRole('alert').filter({ hasText: '定时调度读取失败：模拟定时调度读取失败' })
+    const scheduleRow = activePanel.locator('[data-schedule-id="smoke-schedule"]')
+    const jobRow = activePanel.locator('[data-job-id="smoke-job"]')
+    await jobsError.waitFor()
+    await button(scheduleFixture.title, scheduleRow).waitFor()
+    await seg('后台任务', activePanel).click()
+    assert.equal(await activePanel.getByText(/正在读取后台任务|当前没有后台任务/).count(), 0)
+    await mockReads.evaluate(state => delete state.errors['jobs/list'])
+    await button('重试读取后台任务', activePanel).click()
+    await button(jobFixture.label, jobRow).waitFor()
+    await jobsError.waitFor({ state: 'hidden' })
+    await seg('全部', activePanel).click()
+    await mockReads.evaluate(state => { state.errors['schedule/list'] = '模拟定时调度读取失败' })
+    await button('刷新任务与调度', activePanel).click()
+    await scheduleError.waitFor()
+    assert.equal(await jobRow.isVisible(), true)
+    assert.equal(await scheduleRow.isVisible(), true)
+    await mockReads.evaluate(state => delete state.errors['schedule/list'])
+    await button('重试读取定时调度', activePanel).click()
+    await scheduleError.waitFor({ state: 'hidden' })
+    const { value: calendarFixture, status: calendarStatus } = await api('schedule', { action: 'dashboard', mode: 'month', timeZone })
+    assert.equal(calendarStatus, 200)
+    const middle = calendarFixture.days.find(day => day.inRange && day.day === 15)
+    const zonedCalendarAt = `${middle.key}T11:30:00Z`
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(zonedCalendarAt))
+    // At 11:30 UTC these rule zones are on different dates for every day of the year.
+    const ruleZone = ['Pacific/Kiritimati', 'Etc/GMT+12'].find(zone =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(zonedCalendarAt)) !== localDate)
+    calendarFixture.occurrences.push({ id: 'smoke-zoned-event', scheduleId: scheduleFixture.id, title: 'zoned date fixture',
+      at: zonedCalendarAt, kind: 'delivery', observed: true, delaySeconds: 0, timeZone: ruleZone })
+    await mockReads.evaluate((state, value) => { state.responses['schedule/dashboard'] = value }, calendarFixture)
     await button('调度日历', mainPanel).click()
-    const calendar = mainPanel.getByRole('region', { name: '调度日历' })
-    assert.equal(await mainPanel.getByRole('searchbox', { name: '搜索任务或提示词' }).count(), 0)
+    const calendar = activePanel.getByRole('region', { name: '调度日历' })
+    assert.equal(await activePanel.getByRole('searchbox', { name: '搜索任务或提示词' }).count(), 0)
     await calendar.locator('.dpt-calendar-day').first().waitFor()
     assert.ok(await calendar.locator('.dpt-calendar-day').count() >= 35)
     assert.doesNotMatch(await calendar.innerText(), /undefined/)
+    const calendarZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+    const localDay = calendarFixture.days.find(day => day.key === localDate)
+    assert.ok(localDay, `expected the fixture date ${localDate} in the grid`)
+    const zonedCalendarDay = calendar.getByRole('button', { name: new RegExp(`^${localDay.year} 年 ${localDay.month} 月 ${localDay.day} 日[，].*1 条记录$`) })
+    await zonedCalendarDay.getByText(/zoned date fixture/).waitFor()
+    await zonedCalendarDay.click()
+    const zonedRow = calendar.locator('li.dpt-row').filter({ hasText: 'zoned date fixture' })
+    const expectedZonedDate = await page.evaluate(({ iso, timeZone }) => new Intl.DateTimeFormat(undefined, {
+      dateStyle: 'short', timeStyle: 'short', timeZone,
+    }).format(new Date(iso)), { iso: zonedCalendarAt, timeZone: calendarZone })
+    await zonedRow.getByText(expectedZonedDate, { exact: false }).waitFor()
     await calendar.locator('.dpt-calendar-day[aria-pressed="false"]').first().press('Enter')
     assert.equal(await calendar.locator('.dpt-calendar-day[aria-pressed="true"]').count(), 1)
     await seg('投递回执', calendar).click()
     await screenshot('schedule-calendar')
+    await mockReads.evaluate(state => delete state.responses['schedule/dashboard'])
     const month = await calendar.locator('.dpt-calendar-nav strong').innerText()
     await button('下一个', calendar).click()
     assert.notEqual(await calendar.locator('.dpt-calendar-nav strong').innerText(), month)
@@ -500,6 +757,8 @@ smoke: try {
     }
     await button('关闭日历', mainPanel).click()
     await mainPanel.getByRole('searchbox', { name: '搜索任务或提示词' }).waitFor()
+    await mockReads.evaluate(state => state.restore())
+    await mockReads.dispose()
     await button('MCP', mainPanel).click()
     const mcp = await api('mcp', { action: 'list' })
     assert.equal(mcp.status, 200)
@@ -509,7 +768,7 @@ smoke: try {
       command: process.execPath, args: [path.join(repo, 'tests/fixtures/stdio.mjs'), 'isolated diagnostic fixture'], cwd })
     assert.equal(created.status, 200, JSON.stringify(created.value))
     await button('刷新 MCP', mainPanel).click()
-    const diagnosticRow = mainPanel.locator('li.dpt-row').filter({ has: button(name) })
+    const diagnosticRow = activePanel.locator('li.dpt-row').filter({ has: button(name) })
     await button(name, diagnosticRow).click()
     const diagnosticHistory = diagnosticRow.locator('summary').filter({ hasText: '诊断历史' })
     assert.equal(await diagnosticRow.locator('.dpt-mcp-history').getAttribute('open'), null)
@@ -525,6 +784,19 @@ smoke: try {
     await diagnosticHistory.click()
     await diagnosticTimeline.getByText('已停用', { exact: true }).waitFor()
     assert.equal(await diagnosticTimeline.getByText(/通过 · 工具列表阶段/).count(), 0)
+    assert.equal(requestCount('skills'), 0)
+    await button('Skill', mainPanel).click()
+    await until(() => requestCount('skills') > 0, 'first Skill list request')
+    const skillSearch = activePanel.getByRole('searchbox', { name: '搜索 Skill' })
+    await skillSearch.fill('retained-skill-filter')
+    assert.equal(await mainPanel.locator('.dpt-tab-panel').count(), 6)
+    assert.equal(await mainPanel.locator('.dpt-tab-panel[hidden]').count(), 5)
+    await button('概览', mainPanel).click()
+    assert.equal(requestCount('session-analysis'), overviewRequestCount)
+    await button('Skill', mainPanel).click()
+    assert.equal(await skillSearch.inputValue(), 'retained-skill-filter')
+    assert.equal(requestCount('skills'), 1)
+    console.log('PASS six toolbox pages mount on demand, retain filters and data across visits, and support repeated workspace drill-through')
     console.log('PASS default overview, filtered trend reconciliation, timeline, environment drill-through, schedule calendar, and MCP diagnostics')
     assert.deepEqual(pageErrors, [])
     console.log(`PASS ${process.platform} ${process.arch} @deepseek-ai/dsh ${expectedVersion} ${profile} dashboards`)
@@ -538,7 +810,7 @@ smoke: try {
   await sessionRows.first().waitFor()
   // Verify Overview card & diagnostic noise & primary refresh button & "已刷新" banner are completely gone
   assert.equal(await mainPanel.getByText('服务已注册').count(), 0)
-  assert.equal(await mainPanel.locator('.dpt-primary').count(), 0)
+  assert.equal(await activePanel.locator('.dpt-primary').count(), 0)
   await button('刷新会话', mainPanel).click()
   assert.equal(await mainPanel.getByText('会话列表已刷新').count(), 0)
   assert.equal(await toast.count(), 0)
@@ -571,7 +843,8 @@ smoke: try {
   const targetSession = sessionRows.and(page.locator(`[data-session-id="${sessionId}"]`))
   await page.getByRole('searchbox', { name: '搜索会话标题' }).fill('no-matching-powertools-fixture')
   await page.getByText('没有符合条件的会话。', { exact: true }).waitFor()
-  assert.equal(await button('重置筛选', mainPanel).count(), 0)
+  assert.equal(await button('重置筛选', mainPanel).count(), 1)
+  await button('重置筛选', mainPanel).click()
   await page.getByRole('searchbox', { name: '搜索会话标题' }).fill(title)
   await page.getByRole('combobox', { name: '工作区', exact: true }).selectOption({ label: '默认工作区' })
   // Resident live session must refuse deletion (409)
@@ -598,13 +871,13 @@ smoke: try {
   await button('取消', dialog).click()
 
   // 1-click inline Archive & Restore directly from the collapsed row without expanding!
-  const listTopBefore = await mainPanel.locator('ul.dpt-card').first().evaluate(node => node.getBoundingClientRect().top)
+  const listTopBefore = await activePanel.locator('ul.dpt-card').first().evaluate(node => node.getBoundingClientRect().top)
   await first.hover()
   await button(`归档 ${title}`, first).click()
   await toast.getByText('会话已归档', { exact: true }).waitFor()
   await seg('已归档', mainPanel).click()
   await targetSession.waitFor()
-  assert.equal(await mainPanel.locator('ul.dpt-card').first().evaluate(node => node.getBoundingClientRect().top), listTopBefore)
+  assert.equal(await activePanel.locator('ul.dpt-card').first().evaluate(node => node.getBoundingClientRect().top), listTopBefore)
   await targetSession.hover()
   await button(`恢复 ${title}`, targetSession).click()
   await toast.getByText('会话已恢复', { exact: true }).waitFor()
@@ -770,12 +1043,12 @@ smoke: try {
   await page.getByRole('combobox', { name: '排序方式' }).selectOption('recent')
 
   // Zero-mode hover checkbox -> floating bottom batch dock (does not shift list top!)
-  const topBeforeSelect = await mainPanel.locator('ul.dpt-card').first().evaluate(node => node.getBoundingClientRect().top)
+  const topBeforeSelect = await activePanel.locator('ul.dpt-card').first().evaluate(node => node.getBoundingClientRect().top)
   await sessionRows.first().hover()
   await sessionRows.first().locator('input[type="checkbox"]').check()
-  const batchDock = mainPanel.locator('.dpt-floating-batch')
+  const batchDock = activePanel.locator('.dpt-floating-batch')
   await batchDock.waitFor()
-  assert.equal(await mainPanel.locator('ul.dpt-card').first().evaluate(node => node.getBoundingClientRect().top), topBeforeSelect)
+  assert.equal(await activePanel.locator('ul.dpt-card').first().evaluate(node => node.getBoundingClientRect().top), topBeforeSelect)
   await batchDock.getByRole('button', { name: /^全选/ }).click()
   await screenshot('sessions-floating-batch')
   await batchDock.getByRole('button', { name: /^删除/ }).click()
@@ -797,15 +1070,15 @@ smoke: try {
     await button('工具箱').click()
     await button('会话', mainPanel).click()
     await panelBadge.waitFor()
-    const workspaceFilter = mainPanel.getByRole('combobox', { name: '工作区', exact: true })
-    const sort = mainPanel.getByRole('combobox', { name: '排序方式', exact: true })
+    const workspaceFilter = activePanel.getByRole('combobox', { name: '工作区', exact: true })
+    const sort = activePanel.getByRole('combobox', { name: '排序方式', exact: true })
     assert.deepEqual(await sort.getByRole('option').allTextContents(), ['最近活跃', '按工作区', '最早创建', '占用最大', '子会话最多'])
     await seedPersistedSession('dpt-recent-orphan', {
       createdAt: Date.now() + 1000, cwd, isSeeded: false, delegationDepth: 0,
     })
     await button('刷新会话', mainPanel).click()
     const recentOrphan = sessionRows.and(page.locator('[data-session-id="dpt-recent-orphan"]'))
-    await recentOrphan.getByText('工作区已删除', { exact: true }).waitFor()
+    await recentOrphan.getByText('工作区未登记', { exact: true }).waitFor()
     assert.equal(await sessionRows.first().getAttribute('data-session-id'), 'dpt-recent-orphan')
     await sort.selectOption('workspace')
     assert.equal(await sessionRows.last().getAttribute('data-session-id'), 'dpt-recent-orphan')
@@ -813,7 +1086,7 @@ smoke: try {
     assert.equal(await sessionRows.first().getAttribute('data-session-id'), 'dpt-recent-orphan')
 
     const viewport = page.viewportSize()
-    const toolbar = mainPanel.locator('.dpt-session-toolbar')
+    const toolbar = activePanel.locator('.dpt-session-toolbar')
     const layout = () => toolbar.evaluate(node => {
       const bounds = node.getBoundingClientRect()
       return {
@@ -836,7 +1109,7 @@ smoke: try {
       await toolbar.getByRole('searchbox').fill('no-matching-powertools-fixture')
       await mainPanel.getByText('没有符合条件的会话。', { exact: true }).waitFor()
       assert.deepEqual(await layout(), before)
-      assert.equal(await button('重置筛选', mainPanel).count(), 0)
+      await button('重置筛选', mainPanel).click()
       await toolbar.getByRole('searchbox').clear()
       await toolbar.getByRole('combobox', { name: '搜索范围' }).selectOption('title')
       await workspaceFilter.selectOption('all')
@@ -851,14 +1124,14 @@ smoke: try {
     await originalWorkspace.click({ button: 'right' })
     await page.getByRole('menuitem', { name: /^(删除工作区|Delete workspace)$/ }).click()
     await dialog.getByRole('button', { name: /^(删除工作区|Delete workspace)$/ }).click()
-    const orphanBadge = targetSession.locator('[data-workspace-badge]').getByText('工作区已删除', { exact: true })
+    const orphanBadge = targetSession.locator('[data-workspace-badge]').getByText('工作区未登记', { exact: true })
     await orphanBadge.waitFor()
-    assert.equal(await orphanBadge.evaluate(node => node.style.getPropertyValue('--dpt-workspace-color')), 'var(--dsw-alias-state-error-primary)')
+    assert.equal(await orphanBadge.evaluate(node => node.style.getPropertyValue('--dpt-workspace-color')), 'var(--dsw-alias-state-warn-primary)')
     assert.ok((await orphanBadge.getAttribute('title')).endsWith(sessionWorkspace))
     await targetSession.locator('.dpt-disclosure').click()
     await targetSession.getByText('工作目录没有对应的已登记工作区。', { exact: true }).waitFor()
     assert.equal(await workspaceFilter.inputValue(), 'all')
-    await workspaceFilter.selectOption({ label: '工作区已删除' })
+    await workspaceFilter.selectOption({ label: '工作区未登记' })
     await orphanBadge.waitFor()
     await workspaceFilter.selectOption({ label: '未分组' })
     await targetSession.waitFor({ state: 'hidden' })
@@ -907,10 +1180,10 @@ smoke: try {
     }), [180, 'none', 'auto', true])
     await textarea.fill(original)
   }
-  const mcpRow = name => mainPanel.locator('.dpt-row').filter({ has: button(name) })
+  const mcpRow = name => activePanel.locator('.dpt-row').filter({ has: button(name) })
   async function addMcp(name, transport, fields) {
     await button('新增服务器').click()
-    const editor = mainPanel.locator('.dpt-edit')
+    const editor = activePanel.locator('.dpt-edit')
     if (transport === 'stdio') {
       await editor.getByLabel('服务器名称').fill(name)
       await editor.getByLabel('可执行文件', { exact: true }).fill(fields.command)
@@ -951,7 +1224,7 @@ smoke: try {
   await addMcp('dpt-stdio', 'stdio', { command: process.execPath, cwd,
     args: [path.join(repo, 'tests/fixtures/stdio.mjs'), 'isolated argument with spaces'] })
   await addMcp('dpt-http', 'streamable-http', { url: `http://127.0.0.1:${servicePort}/mcp` })
-  const arrows = await mainPanel.locator('.dpt-chevron').evaluateAll(nodes => nodes.map(node => {
+  const arrows = await activePanel.locator('.dpt-chevron').evaluateAll(nodes => nodes.map(node => {
     const arrow = node.getBoundingClientRect()
     const rowBox = node.closest('.dpt-row-main').getBoundingClientRect()
     return [Math.round(rowBox.right - arrow.right), Math.round(arrow.right), Math.round(arrow.width)]
@@ -962,7 +1235,7 @@ smoke: try {
     await page.emulateMedia({ colorScheme: scheme })
     await until(() => page.locator('body').evaluate((node, dark) => node.hasAttribute('data-ds-dark-theme') === dark, scheme === 'dark'),
       `native DSH ${scheme} theme`)
-    const colors = await mainPanel.locator('.dpt-drawer').first().evaluate(node => {
+    const colors = await activePanel.locator('.dpt-drawer').first().evaluate(node => {
       const style = getComputedStyle(node)
       return [style.backgroundColor, getComputedStyle(node.closest('.dpt-page')).backgroundColor, style.getPropertyValue('--dpt-module').trim()]
     })
@@ -1055,14 +1328,14 @@ smoke: try {
 
   await button('Skill').click()
   await button('导入 Skill').click()
-  const importEditor = mainPanel.locator('.dpt-edit')
+  const importEditor = activePanel.locator('.dpt-edit')
   await importEditor.getByLabel('来源目录（包含 SKILL.md）').fill(imported)
   await importEditor.getByRole('combobox').selectOption('personal')
   await button('导入', importEditor).click()
-  const skill = mainPanel.locator('.dpt-row').filter({ has: button('powertools-smoke-skill') })
+  const skill = activePanel.locator('.dpt-row').filter({ has: button('powertools-smoke-skill') })
   await skill.waitFor()
   // Editable skills surface at the very top of the Skill list before bundled/plugin skills
-  assert.match(await mainPanel.locator('ul.dpt-card').first().locator('.dpt-row').first().innerText(), /powertools-smoke-skill/)
+  assert.match(await activePanel.locator('ul.dpt-card').first().locator('.dpt-row').first().innerText(), /powertools-smoke-skill/)
   await button('powertools-smoke-skill', skill).click()
   await screenshot('skills-list')
   await button('预览 powertools-smoke-skill').click()
@@ -1099,7 +1372,7 @@ smoke: try {
   await button('关闭提示', toast).click()
   console.log('PASS Skill priority ordering, segmented source pills, 1-click inline permission switches, preview/edit, metadata/resource preservation, recoverable remove')
   await button('指令文件', mainPanel).click()
-  const userAgentsRow = mainPanel.locator('li[data-instruction-id]').filter({ hasText: '~/.dsh/AGENTS.md' })
+  const userAgentsRow = activePanel.locator('li[data-instruction-id]').filter({ hasText: '~/.dsh/AGENTS.md' })
   await userAgentsRow.waitFor()
   await userAgentsRow.locator('.dpt-disclosure').click()
   await button('创建', userAgentsRow).click()
@@ -1115,11 +1388,11 @@ smoke: try {
   console.log('PASS Instruction files discovery, create/save, and recoverable remove')
   await button('MCP', mainPanel).click()
   await button('凭据管理', mainPanel).click()
-  await mainPanel.getByLabel('凭据名称（环境变量标识符）').fill('DPT_SMOKE_CRED')
-  await mainPanel.getByLabel('凭据值（不回显原文）').fill('smoke-secret-value-1234')
+  await activePanel.getByLabel('凭据名称（环境变量标识符）').fill('DPT_SMOKE_CRED')
+  await activePanel.getByLabel('凭据值（不回显原文）').fill('smoke-secret-value-1234')
   await button('保存凭据', mainPanel).click()
   await toast.getByText('凭据 DPT_SMOKE_CRED 已保存', { exact: true }).waitFor()
-  const credRow = mainPanel.locator('li[data-credential-name="DPT_SMOKE_CRED"]')
+  const credRow = activePanel.locator('li[data-credential-name="DPT_SMOKE_CRED"]')
   await credRow.waitFor()
   assert.doesNotMatch(await credRow.innerText(), /smoke-secret-value-1234/)
   await credRow.locator('.dpt-disclosure').click()
@@ -1139,11 +1412,11 @@ smoke: try {
   if (publicRepository) {
     const repositoryName = new URL(publicRepository).pathname.slice(1).replace(/\.git$/, '')
     const candidateName = process.env.DSH_TEST_REPOSITORY_SKILL ?? 'skill-creator'
-    await mainPanel.getByLabel('GitHub 仓库地址').fill(publicRepository)
+    await activePanel.getByLabel('GitHub 仓库地址').fill(publicRepository)
     await button('添加仓库').click()
-    const repoRow = mainPanel.locator('.dpt-row').filter({ has: button(repositoryName) })
+    const repoRow = activePanel.locator('.dpt-row').filter({ has: button(repositoryName) })
     await repoRow.getByText('已同步', { exact: true }).waitFor({ timeout: 50_000 })
-    await mainPanel.getByLabel('仓库 Skill 安装位置').selectOption('personal')
+    await activePanel.getByLabel('仓库 Skill 安装位置').selectOption('personal')
     await mainPanel.getByRole('searchbox', { name: '搜索仓库 Skill' }).fill(candidateName)
     await button(`预览 Skill ${candidateName}`, repoRow).click()
     await repoRow.locator('pre').waitFor()

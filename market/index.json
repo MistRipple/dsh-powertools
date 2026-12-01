@@ -28,8 +28,8 @@
         "zh": "DSH 工具箱"
       },
       "description": {
-        "en": "Browse and archive sessions, manage MCP servers and skills, and rewrite composer drafts with undo, from one sidebar panel.",
-        "zh": "在侧栏面板里浏览和归档会话、管理 MCP 与 Skill，并在原生输入框中改写草稿且支持撤销。"
+        "en": "Explore session usage, recover archived or deleted sessions, diagnose MCP connections, manage skills and schedules, and rewrite drafts using recent conversation history.",
+        "zh": "查看会话用量，恢复已归档或已回收的会话，诊断 MCP 连接，管理 Skill 与调度，并结合近期对话改写草稿。"
       },
       "icon": "https://raw.githubusercontent.com/MistRipple/dsh-powertools/main/icon.svg",
       "author": "MistRipple",

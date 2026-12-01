@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
     const sessionLocales = {
       en: {
         defaultWorkspace: 'Default workspace', ungrouped: 'Ungrouped', untitled: 'Untitled session', sessionId: 'Session ID',
-        workspaceDeleted: 'Workspace deleted', workspaceMissing: 'No registered workspace matches the working directory.',
+        workspaceUnregistered: 'Workspace unregistered', workspaceMissing: 'No registered workspace matches the working directory.',
         workspaceReadd: 'Re-add original workspace', workspaceReadded: 'Workspace added: {title}',
         recycleBin: 'Session recycle bin', recycleLoading: 'Loading deleted sessions…', recycleEmpty: 'No deleted sessions.',
         recycleBatch: 'Deletion batch · {time}', recycleUnknownBatch: 'Deletion batch {id}', recycleCount: '{count} session records',
@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
       },
       zh: {
         defaultWorkspace: '默认工作区', ungrouped: '未分组', untitled: '未命名会话', sessionId: '会话 ID',
-        workspaceDeleted: '工作区已删除', workspaceMissing: '工作目录没有对应的已登记工作区。',
+        workspaceUnregistered: '工作区未登记', workspaceMissing: '工作目录没有对应的已登记工作区。',
         workspaceReadd: '重新添加原工作区', workspaceReadded: '已添加工作区「{title}」',
         recycleBin: '会话回收站', recycleLoading: '正在读取已删除的会话…', recycleEmpty: '回收站里没有会话。',
         recycleBatch: '删除批次 · {time}', recycleUnknownBatch: '删除批次 {id}', recycleCount: '{count} 条会话记录',
@@ -256,6 +256,7 @@ window.__ModuleLoader__.load({
 .dpt-icon { display: block; flex: 0 0 auto; }
 @keyframes dpt-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .dpt-spin { animation: dpt-spin 900ms linear infinite; }
+.dpt .dpt-enhance-spinner { animation: dpt-spin 900ms linear infinite; }
 .dpt h1, .dpt h2, .dpt h3, .dpt p, .dpt ul, .dpt dl, .dpt dd { margin: 0; }
 .dpt h1 { font-size: 20px; line-height: 28px; font-weight: 500; }
 .dpt h2 { font-size: 16px; line-height: 24px; font-weight: 500; overflow-wrap: anywhere; }
@@ -521,7 +522,9 @@ window.__ModuleLoader__.load({
   box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
   transition: bottom var(--dpt-ease);
 }
-.dpt-controls:has(.dpt-floating-batch) > .dpt-toast { bottom: 68px; }
+.dpt-controls:has(> .dpt-tab-panel:not([hidden]) .dpt-floating-batch) > .dpt-toast { bottom: 68px; }
+.dpt-tab-panel { min-width: 0; }
+.dpt-tab-panel[hidden] { display: none; }
 .dpt-toast[data-error='true'] { border-color: color-mix(in srgb, var(--dpt-danger) 45%, var(--dpt-line)); }
 .dpt-toast-body { flex: 1; min-width: 0; display: grid; gap: 4px; padding-block: 2px; font-size: 12.5px; line-height: 18px; }
 .dpt-toast[data-error='true'] .dpt-toast-body { color: var(--dpt-danger); }
@@ -636,6 +639,8 @@ window.__ModuleLoader__.load({
 .dpt-calendar-day:hover, .dpt-calendar-day[aria-pressed='true'] { background: var(--dsw-alias-interactive-bg-hover); }
 .dpt .dpt-calendar-day:focus-visible { outline-offset: -2px; }
 .dpt-calendar-day[aria-pressed='true'] .dpt-calendar-date { color: var(--dpt-accent); }
+.dpt-calendar-day[data-today='true'] .dpt-calendar-date { font-weight: 700; }
+.dpt-calendar-day[data-today='true'] .dpt-calendar-date::after { content: '今天'; color: var(--dpt-accent); font-size: 10px; font-weight: 500; }
 .dpt-calendar-date { display: flex; align-items: center; justify-content: space-between; font-weight: 500; }
 .dpt-calendar-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--dpt-accent); }
 .dpt-calendar-event { font-size: 11px; line-height: 14px; min-width: 0; }
@@ -754,9 +759,35 @@ window.__ModuleLoader__.load({
       if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`
       return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
     }
+    const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    const asDate = value => {
+      if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : null
+      const timestamp = typeof value === 'number' ? value : Date.parse(value ?? '')
+      return Number.isFinite(timestamp) ? new Date(timestamp) : null
+    }
+    const formatLocalDateTime = (value, { seconds = false } = {}) => {
+      const date = asDate(value)
+      if (!date) return ''
+      try {
+        return new Intl.DateTimeFormat(undefined, {
+          year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+          ...(seconds ? { second: '2-digit' } : {}),
+        }).format(date)
+      } catch { return date.toLocaleString() }
+    }
+    const formatTimestampDetails = value => {
+      const formatted = formatLocalDateTime(value, { seconds: true })
+      return formatted ? `${formatted} · ${localTimeZone}` : ''
+    }
+    const formatLocalDate = value => {
+      const date = asDate(value)
+      if (!date) return ''
+      try { return new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date) }
+      catch { return date.toLocaleDateString() }
+    }
     const formatShortTime = ts => {
-      if (!ts || !Number.isFinite(ts) || ts <= 0) return ''
-      const date = new Date(ts)
+      const date = asDate(ts)
+      if (!date || date.getTime() <= 0) return ''
       const now = new Date()
       const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()
       const hm = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
@@ -796,14 +827,14 @@ window.__ModuleLoader__.load({
     }
 
     function WorkspaceBadge({ workspace, workspaceColors, orphanedCwd, t }) {
-      const label = workspace ? workspaceTitle(workspace, t) : t(orphanedCwd ? 'workspaceDeleted' : 'ungrouped')
+      const label = workspace ? workspaceTitle(workspace, t) : t(orphanedCwd ? 'workspaceUnregistered' : 'ungrouped')
       let accent = 'var(--dsw-alias-label-tertiary)'
       let title = label
       if (workspace) {
         accent = workspaceColors.get(workspace.workspaceId) ?? workspaceBadgeColors[0]
         if (workspace.path) title = `${label}\n${workspace.path}`
       } else if (orphanedCwd) {
-        accent = 'var(--dsw-alias-state-error-primary)'
+        accent = 'var(--dsw-alias-state-warn-primary)'
         title = `${t('workspaceMissing')}\n${orphanedCwd}`
       }
       return h('span', {
@@ -819,7 +850,8 @@ window.__ModuleLoader__.load({
           key: item.value, type: 'button', className: 'dpt-seg-btn',
           'aria-pressed': value === item.value,
           'data-alert': item.alert || undefined,
-          onClick: () => onChange(item.value),
+          disabled: item.disabled,
+          onClick: () => { if (!item.disabled) onChange(item.value) },
         },
         h('span', null, item.label),
         item.count !== undefined && item.count !== null && h('span', { className: 'dpt-seg-count' }, item.count))))
@@ -853,6 +885,17 @@ window.__ModuleLoader__.load({
       h('div', { className: 'dpt-toast-body', role: toast.error ? 'alert' : 'status' }, toast.content),
       button('', () => setToast(null), { icon: 'x', iconSize: 13, className: 'dpt-close', 'aria-label': '关闭提示' }))
       return { show, dismiss: () => setToast(null), node }
+    }
+
+    function scrollContainerFor(node) {
+      let current = node
+      while (current) {
+        const style = getComputedStyle(current)
+        const scrollable = /^(auto|scroll|overlay)$/.test(style.overflowY)
+        if (scrollable && current.scrollHeight > current.clientHeight) return current
+        current = current.parentElement
+      }
+      return document.scrollingElement
     }
 
     function useInfiniteScroll(total, resetKey, step = 50) {
@@ -1210,7 +1253,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dpt-drawer-facts' },
           h('span', null, '会话 ID', code(id)),
           row.isSubagent && row.parentSessionId && h('span', null, '父会话', code(row.parentSessionId)),
-          activeTime > 0 && h('span', null, row.updatedAt > 0 ? '更新' : '创建', h('strong', null, new Date(activeTime).toLocaleString())),
+          activeTime > 0 && h('span', null, row.updatedAt > 0 ? '更新' : '创建', h('strong', null, formatTimestampDetails(activeTime))),
           totalBytes !== null && h('span', null, '大小', h('strong', null,
             subagents.length > 0 && Number.isFinite(row.sizeBytes) && totalBytes > row.sizeBytes
               ? `${formatBytes(totalBytes)}（主会话 ${formatBytes(row.sizeBytes)}）`
@@ -1340,19 +1383,25 @@ window.__ModuleLoader__.load({
       const [view, setView] = useState('events')
       const [category, setCategory] = useState('all')
       const [limit, setLimit] = useState(30)
+      const [timelineAttempt, setTimelineAttempt] = useState(0)
       const disclose = useDisclosure()
       const controllerRef = useRef(null)
       const pending = useRef(new Set())
       useEffect(() => {
         const controller = new AbortController()
         controllerRef.current = controller
+        setState(previous => ({ ...previous, loading: true, error: undefined }))
         request('session-analysis', { action: 'timeline', sessionId }, controller.signal).then(result => {
           if (!controller.signal.aborted) setState({ loading: false, ...result })
         }).catch(error => {
           if (!controller.signal.aborted) setState({ loading: false, error: error.message, events: [] })
         })
         return () => controller.abort()
-      }, [sessionId])
+      }, [sessionId, timelineAttempt])
+      function retryTimeline() {
+        controllerRef.current?.abort()
+        setTimelineAttempt(attempt => attempt + 1)
+      }
       async function loadDetail(seq) {
         if (pending.current.has(seq) || (details.has(seq) && !details.get(seq)?.error)) return
         pending.current.add(seq)
@@ -1373,6 +1422,7 @@ window.__ModuleLoader__.load({
         const route = event.request ?? event
         const reason = event.reason && (turnReasons[event.reason] ?? event.reason)
         const metadata = [ ['事件类型', code(event.type)], ['序号', `#${event.seq}`] ]
+        if (event.time != null) metadata.push(['本地时间', formatTimestampDetails(event.time)])
         if (route.provider) metadata.push(['Provider', route.provider])
         if (route.model) metadata.push(['模型', route.model])
         if (event.tool?.callId) metadata.push(['调用 ID', code(event.tool.callId)])
@@ -1382,7 +1432,7 @@ window.__ModuleLoader__.load({
           ['替换的事件', detail?.trace?.replacedEventSeqs], ['来源事件', detail?.trace?.sourceEventSeqs], ['衍生事件', detail?.trace?.derivedEventSeqs],
         ].filter(([, values]) => values?.length).map(([name, values]) => [name, values.map(seq => `#${seq}`).join('、')])
         return h(DisclosureRow, {
-          key: event.seq, title: named, detail: [event.time == null ? '时间未知' : new Date(event.time).toLocaleTimeString(), route.model || (label === '会话事件' ? event.type : '')].filter(Boolean).join(' · '),
+          key: event.seq, title: named, detail: [event.time == null ? '时间未知' : formatShortTime(event.time), route.model || (label === '会话事件' ? event.type : '')].filter(Boolean).join(' · '),
           trailing: `#${event.seq}`, badge: event.tool?.error || reason === '错误' ? '错误' : event.interrupted ? '中断' : event.seq < state.inheritedEventCount ? '继承' : undefined,
           tone: event.tool?.error || reason === '错误' || event.retry ? 'attention' : 'idle',
           expanded: row.expanded, onToggle: () => { row.onToggle(); if (!row.expanded) void loadDetail(event.seq) },
@@ -1390,8 +1440,8 @@ window.__ModuleLoader__.load({
         },
         h(DataFacts, { items: metadata }),
         event.usage && h(DataFacts, { items: [['输入 Token', formatTokens(event.usage.inputTokens)], ['输出 Token', formatTokens(event.usage.outputTokens)], ['推理 Token', formatTokens(event.usage.reasoningTokens)]] }),
-        !detail && muted('正在读取事件详情…', { role: 'status' }),
-        detail?.error && feedback(detail.error, true),
+        detail === null && muted('正在读取事件详情…', { role: 'status' }),
+        detail?.error && h('div', { className: 'dpt-drawer-bar' }, feedback(detail.error, true), button('重试读取', () => loadDetail(event.seq), { icon: 'refresh-cw' })),
         detail?.target?.message?.blocks?.map((block, index) => h('div', { key: index, className: 'dpt-data-section' },
           block.type === 'reasoning' && h('span', { className: 'dpt-label' }, '推理'), h('pre', { dir: 'auto' }, block.text))),
         refs.length > 0 && h(DataFacts, { items: refs }))
@@ -1415,7 +1465,7 @@ window.__ModuleLoader__.load({
       })
       let previousDay
       const visible = events.slice(-limit).flatMap(event => {
-        const day = event.time == null ? '日期未知' : new Date(event.time).toLocaleDateString()
+        const day = event.time == null ? '日期未知' : formatLocalDate(event.time)
         const row = eventRow(event)
         if (day === previousDay) return [row]
         previousDay = day
@@ -1425,7 +1475,7 @@ window.__ModuleLoader__.load({
       return h(Modal, { title: '执行时间线', close, review: true },
         h('div', { className: 'dpt-panel' },
           h('p', { className: 'dpt-summary dpt-ellipsis', title: title || sessionId, dir: 'auto' }, title || sessionId),
-          state.error && feedback(state.error, true),
+          state.error && h('div', { className: 'dpt-drawer-bar' }, feedback(state.error, true), button('重试读取', retryTimeline, { icon: 'refresh-cw' })),
           state.loading && empty('正在读取执行时间线…'),
           !state.loading && !state.error && h(React.Fragment, null,
             h('div', { className: 'dpt-toolbar dpt-detail-toolbar' },
@@ -1467,7 +1517,7 @@ window.__ModuleLoader__.load({
       return point.from === point.to ? point.from : `${point.from} 至 ${point.to}`
     }
 
-    function OverviewTrend({ trend, metric, setMetric }) {
+    function OverviewTrend({ trend, metric, setMetric, routeFiltered }) {
       const [selection, select] = useState('')
       const pointRefs = useRef([])
       const points = trend?.points ?? []
@@ -1506,6 +1556,7 @@ window.__ModuleLoader__.load({
         h('figcaption', { className: 'dpt-trend-heading' },
           muted(trend?.from ? `${trend.from} 至 ${trend.to} · ${granularity}` : '无可绘制的日期'),
           h('span', { className: 'dpt-trend-unit' }, `单位：${unit}`)),
+        routeFiltered && muted(tokens ? '仅计入符合筛选的模型请求用量。' : '按匹配会话的完整记录统计。'),
         !dated || !hasValues ? muted(dated ? '所选范围内没有这一指标的记录。' : '所选范围内没有可按日期展示的会话。', { role: 'status' })
           : h(React.Fragment, null,
             h('div', { className: 'dpt-trend-grid' },
@@ -1540,7 +1591,7 @@ window.__ModuleLoader__.load({
         ].filter(Boolean).join(' · '))))
     }
 
-    function OverviewPanel({ sessionList, navigation }) {
+    function OverviewPanel({ sessionList, navigation, dataVersion }) {
       const [state, setState] = useState({ loading: true })
       const [selected, setSelected] = useState(null)
       const [view, setView] = useState('groups')
@@ -1564,13 +1615,14 @@ window.__ModuleLoader__.load({
         if (timeRange !== 'all') start.setDate(start.getDate() - (Number(timeRange) - 1))
         const range = timeRange === 'all' ? {} : { dateFrom: dashboardDateKey(start.toISOString(), timeZone), dateTo: dashboardDateKey(today.toISOString(), timeZone) }
         request('session-analysis', { action: 'summary', limit: 200, timeZone, ...range, ...filters }, controller.signal).then(result => {
-          if (!controller.signal.aborted) setState({ loading: false, ...result })
+          if (!controller.signal.aborted) setState({ loading: false, filters, timeRange, ...result })
         }).catch(error => {
           if (!controller.signal.aborted) setState(previous => ({ ...previous, loading: false, error: error.message }))
         })
         return () => controller.abort()
-      }, [filters, revision, timeRange])
-      const hasResult = state.totals && !state.loading && !state.error
+      }, [filters, revision, timeRange, dataVersion])
+      const hasResult = Boolean(state.totals)
+      const filtersChanged = hasResult && (state.filters !== filters || state.timeRange !== timeRange)
       const filter = (label, key, choices) => pick(label, filters[key] ?? '', value => setFilters(previous => ({ ...previous, [key]: value })), [
         option('', label), ...(choices ?? []).map(item => option(item.key, item.key === 'unknown' ? '未知' : key === 'workspaceId' ? workspaceTitle({ title: item.label }) : item.label)),
       ])
@@ -1583,7 +1635,7 @@ window.__ModuleLoader__.load({
       const items = [...(state[`by${groupBy}`] ?? [])]
       if (groupBy === 'Date') items.sort((a, b) => a.key === 'unknown' ? 1 : b.key === 'unknown' ? -1 : b.key.localeCompare(a.key))
       const filtersApplied = ['date', 'provider', 'model'].filter(key => filters[key]).length
-      const routeFiltered = Boolean(filters.provider || filters.model)
+      const routeFiltered = Boolean(state.filters?.provider || state.filters?.model)
       const scope = [
         state.truncated && '从最近创建的 200 个会话取样', state.partialCount > 0 && `${state.partialCount} 个会话的事件已截断`,
         state.unavailableCount > 0 && `${state.unavailableCount} 个会话的日志不可用`,
@@ -1591,7 +1643,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dpt-panel', 'aria-busy': state.loading },
         h('div', { className: 'dpt-analysis-tools' },
           h('div', { className: 'dpt-toolbar' },
-            muted(`浏览器时区 · ${Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}`),
+            muted(filtersChanged && !state.error ? '正在更新筛选结果…' : `浏览器时区 · ${Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}`),
             h('div', { className: 'dpt-toolbar-right dpt-dashboard-filters' },
               pick('时间范围', timeRange, value => { setTimeRange(value); setFilters(previous => ({ ...previous, date: '' })) }, [
                 option('all', '不限时间'), option('7', '最近 7 天'), option('30', '最近 30 天'), option('90', '最近 90 天'),
@@ -1601,11 +1653,11 @@ window.__ModuleLoader__.load({
               iconButton('刷新概览', 'refresh-cw', () => setRevision(value => value + 1), { disabled: state.loading, iconClass: state.loading ? 'dpt-spin' : '' }))),
           h('div', { id: filterId, hidden: !showFilters, className: 'dpt-actions dpt-dashboard-filters' },
             filter('全部日期', 'date', [...(state.options?.dates ?? [])].sort((a, b) => a.key === 'unknown' ? 1 : b.key === 'unknown' ? -1 : b.key.localeCompare(a.key))), filter('全部 Provider', 'provider', state.options?.providers), filter('全部模型', 'model', state.options?.models))),
-        state.error && feedback(state.error, true),
-        state.loading && empty('正在读取概览数据…'),
+        state.error && feedback(hasResult ? `更新失败，仍显示上次结果。${state.error} 可点击「刷新概览」重试。` : state.error, true),
+        state.loading && !hasResult && empty('正在读取概览数据…'),
         hasResult && h(React.Fragment, null,
-          routeFiltered && muted('Token 统计符合筛选的模型请求，其余指标按匹配会话统计。'),
           h(PanelSection, { title: '会话统计', summary: scope.join(' · ') },
+            routeFiltered && muted('Token 统计符合筛选的模型请求，其余指标按匹配会话统计。'),
             h('div', { className: 'dpt-card' },
               h(DataFacts, { className: 'dpt-data-overview', items: [
                 ['会话数', analysisNumber(state.sessionCount)], ['Token 总量', formatTokens(total.totalTokens)],
@@ -1614,7 +1666,7 @@ window.__ModuleLoader__.load({
               h('ul', { className: 'dpt-data-overview-details' },
                 h(DisclosureRow, { title: '统计明细', ...overview('details') }, h(AnalysisDetails, { total }),
                   muted('按会话首条可见事件的日期归组。Token 取已记录的模型请求，平均耗时按有计时的轮次加权，工具错误计入匹配会话。'))))),
-          h(OverviewTrend, { trend: state.trend, metric: trendMetric, setMetric: setTrendMetric }),
+          h(OverviewTrend, { trend: state.trend, metric: trendMetric, setMetric: setTrendMetric, routeFiltered }),
           h('div', { className: 'dpt-overview-detail-tools' },
             h(Segmented, { label: '概览明细', value: view, onChange: setView, items: [
               { value: 'groups', label: '分组明细' }, { value: 'sessions', label: '会话排行' }, { value: 'tools', label: '工具排行' },
@@ -1633,6 +1685,7 @@ window.__ModuleLoader__.load({
             headingActions: h('div', { className: 'dpt-toolbar-right dpt-dashboard-filters' }, pick('排行指标', rankBy, setRankBy, [
               option('tokens', 'Token 总量'), option('duration', '会话跨度'), option('errors', '工具错误与异常轮次'),
             ])) },
+          routeFiltered && muted(rankBy === 'tokens' ? '按符合筛选的请求用量排列会话。' : '按匹配会话的完整记录排行。'),
           ranked.length ? h('ul', { className: 'dpt-card' }, ranked.map(item => h(DisclosureRow, {
             key: item.sessionId, title: sessionTitle(item),
             detail: [workspaceTitle({ title: item.workspace }), !routeFiltered && item.model !== 'unknown' && item.model, `${item.turns} 轮`].filter(Boolean).join(' · '),
@@ -1644,6 +1697,7 @@ window.__ModuleLoader__.load({
             ['输出 Token', formatTokens(item.usage.outputTokens)], ['工具错误', analysisNumber(item.toolErrors)],
             ['异常轮次', analysisNumber(item.turnErrors)]] })))) : empty('当前指标没有可排行的记录。')),
           view === 'tools' && h(PanelSection, { title: '工具调用排行', summary: state.toolRanking?.length === 12 ? '按调用量显示前 12 项' : undefined },
+            routeFiltered && muted('包含匹配会话中的全部工具调用。'),
             state.toolRanking?.length ? h('ul', { className: 'dpt-card' }, state.toolRanking.map(tool => h(DisclosureRow, {
               key: tool.name, title: tool.name === 'unknown' ? '未知工具' : tool.name,
               detail: `成功 ${analysisNumber(tool.successes)} · 错误 ${analysisNumber(tool.errors)}`,
@@ -1720,7 +1774,7 @@ window.__ModuleLoader__.load({
             const batchInvalid = !!batchRestoreReason || roots.some(({ item }) => item.restoreReason)
             return h('section', { className: 'dpt-recovery-batch', key: batchId },
               h('div', { className: 'dpt-drawer-bar' },
-                h('div', null, h('h3', null, deletedAt ? t('recycleBatch', { time: new Date(deletedAt).toLocaleString() })
+                h('div', null, h('h3', null, deletedAt ? t('recycleBatch', { time: formatTimestampDetails(deletedAt) })
                   : t('recycleUnknownBatch', { id: batchId })), items.length > 0 && muted(t('recycleCount', { count: items.length }))),
                 roots.length > 1 && button(t('recycleRestoreBatch'), () => restore(batchId), { icon: 'archive-restore', disabled: disabled || batchInvalid })),
               (restoreReason || batchRestoreReason) && muted(restoreReason || batchRestoreReason),
@@ -1739,12 +1793,11 @@ window.__ModuleLoader__.load({
           })))
     }
 
-    function SessionPanel({ sessionList, workspaceList, navigation, refresh, host, toast, t, initialWorkspace = 'all' }) {
+    function SessionPanel({ sessionList, workspaceList, navigation, refresh, host, toast, t, workspaceRequest, active, onDataChanged }) {
       const [query, search] = useState('')
       const [searchScope, setSearchScope] = useState('title')
       const [contentSearch, setContentSearch] = useState({ loading: false, query: '', hits: null, error: '' })
-      const [workspace, selectWorkspace] = useState(initialWorkspace)
-       useEffect(() => { selectWorkspace(initialWorkspace) }, [initialWorkspace])
+      const [workspace, selectWorkspace] = useState(workspaceRequest?.id ?? 'all')
       const [viewMode, setViewMode] = useState('active')
       const [sortBy, setSortBy] = useState('recent')
       const [selectedIds, setSelectedIds] = useState(() => new Set())
@@ -1753,6 +1806,14 @@ window.__ModuleLoader__.load({
       const [refreshing, setRefreshing] = useState(false)
       const [status, run, dismiss] = useAction()
       const lastClickedIndex = useRef(-1)
+      useLayoutEffect(() => {
+        if (!workspaceRequest) return
+        selectWorkspace(workspaceRequest.id)
+        search('')
+        setViewMode(workspaceRequest.view ?? 'active')
+        setSelectedIds(new Set())
+        lastClickedIndex.current = -1
+      }, [workspaceRequest])
       const disclosure = useDisclosure()
       const hostSessions = useHostSessions(`${sessionList.ids.length}:${workspaceList.archivedSessionIds.length}:${workspaceList.pinnedSessionIds?.length ?? 0}`, host.info)
       const archived = new Set(workspaceList.archivedSessionIds)
@@ -1773,13 +1834,15 @@ window.__ModuleLoader__.load({
       }, [workspace, workspacesReady, workspaceList.items])
 
       const trimmedQuery = query.trim()
+      const hasContentResults = !contentSearch.error && contentSearch.hits !== null && contentSearch.query === trimmedQuery
       useEffect(() => {
         if (searchScope !== 'content' || !trimmedQuery) {
           setContentSearch({ loading: false, query: '', hits: null, error: '' })
           return
         }
+        if (!active || hasContentResults) return
         const abort = new AbortController()
-        setContentSearch(previous => ({ ...previous, loading: true, error: '' }))
+        setContentSearch({ loading: true, query: trimmedQuery, hits: null, error: '' })
         const timer = setTimeout(async () => {
           try {
             const result = await request('sessions', { action: 'search', query: trimmedQuery, limit: 50 }, abort.signal)
@@ -1793,7 +1856,7 @@ window.__ModuleLoader__.load({
           }
         }, 220)
         return () => { clearTimeout(timer); abort.abort() }
-      }, [searchScope, trimmedQuery])
+      }, [active, hasContentResults, searchScope, trimmedQuery])
 
       const contentHitBySession = new Map()
       if (searchScope === 'content' && trimmedQuery && contentSearch.hits) {
@@ -1843,10 +1906,10 @@ window.__ModuleLoader__.load({
 
       const allMerged = [...mergedById.values()]
       for (const row of allMerged) {
-        const pathMatch = workspacesByPath.get(row.cwd)
-        const inherited = !row.cwd ? groups.get(row.rootSessionId) : undefined
-        // The live workspace projection supersedes the host session list's older memberships.
-        row.workspaces = groups.get(row.id) ?? (pathMatch ? [pathMatch] : inherited)
+        const root = !row.cwd && mergedById.get(row.rootSessionId)
+        const pathMatch = workspacesByPath.get(row.cwd || root?.cwd)
+        // Explicit membership wins over cwd, including when a child inherits its root's workspace.
+        row.workspaces = groups.get(row.id) ?? (root ? groups.get(root.id) : undefined) ?? (pathMatch ? [pathMatch] : undefined)
           ?? (workspacesReady ? [] : row.workspaces ?? [])
         row.orphanWorkspace = workspacesReady && Boolean(row.cwd) && row.workspaces.length === 0
       }
@@ -1933,7 +1996,7 @@ window.__ModuleLoader__.load({
       const cascadedExtraCount = [...cascadeTargetIds].filter(id => !directDeleteSet.has(id)).length
 
       useEffect(() => {
-        if (!selectedRows.length) return
+        if (!active || !selectedRows.length) return
         const onKey = e => {
           if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
             setSelectedIds(new Set())
@@ -1941,7 +2004,7 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
-      }, [selectedRows.length])
+      }, [active, selectedRows.length])
 
       function toggleSelect(index, id, checked, shiftKey) {
         if (checked) toast.dismiss()
@@ -1960,6 +2023,17 @@ window.__ModuleLoader__.load({
         })
       }
 
+      const hasSessionFilters = Boolean(trimmedQuery || workspace !== 'all' || viewMode !== 'active' || searchScope !== 'title' || sortBy !== 'recent')
+      function resetSessionFilters() {
+        search('')
+        setSearchScope('title')
+        selectWorkspace('all')
+        setViewMode('active')
+        setSortBy('recent')
+        setSelectedIds(new Set())
+        lastClickedIndex.current = -1
+      }
+
       async function silentRefresh() {
         if (refreshing) return
         setRefreshing(true)
@@ -1968,6 +2042,7 @@ window.__ModuleLoader__.load({
       }
 
       async function handleDeleted(result) {
+        onDataChanged()
         await Promise.all([refresh(), hostSessions.reload()])
         setSelectedIds(previous => {
           const next = new Set(previous)
@@ -1994,6 +2069,7 @@ window.__ModuleLoader__.load({
               if (restore) await navigation.unarchiveSession(item.id)
               else await navigation.archiveSession(item.id, { stopActivity: false })
               completed++
+              if (completed === 1) onDataChanged()
             } catch (error) {
               if (error.rpcError?.code !== 'workspace/session-active') throw error
             }
@@ -2032,7 +2108,7 @@ window.__ModuleLoader__.load({
             pick('工作区', workspace, selectWorkspace, [
               option('all', '全部工作区'),
               option('none', t('ungrouped')),
-              option('orphan', t('workspaceDeleted')),
+              option('orphan', t('workspaceUnregistered')),
               ...workspaceList.items.map(item => option(item.workspaceId, workspaceTitle(item, t))),
             ]),
             pick('排序方式', sortBy, next => { setSortBy(next); lastClickedIndex.current = -1 }, [
@@ -2049,11 +2125,12 @@ window.__ModuleLoader__.load({
               disabled: refreshing, 'aria-busy': refreshing,
             }),
             iconButton(t('recycleBin'), 'trash', () => setRecycleOpen(true), { disabled: host.info?.sessionDelete === false }))),
-        recycleOpen && h(SessionRecycleBin, { t, close: () => setRecycleOpen(false), refresh: silentRefresh, notify: toast.show }),
+        recycleOpen && h(SessionRecycleBin, { t, close: () => setRecycleOpen(false), refresh: () => { onDataChanged(); return silentRefresh() }, notify: toast.show }),
         rows.length === 0
           ? empty(usingContentSearch && contentSearch.loading
             ? '正在检索会话正文…'
-            : (sessionList.phase === 'ready' ? '没有符合条件的会话。' : '正在读取会话…'))
+            : (sessionList.phase === 'ready' ? '没有符合条件的会话。' : '正在读取会话…'),
+            sessionList.phase === 'ready' && hasSessionFilters && !(usingContentSearch && contentSearch.loading) ? resetSessionFilters : undefined)
           : h('ul', { className: 'dpt-card', 'data-selecting': selectedRows.length > 0 || undefined },
             visibleRows.map((item, index) => h(SessionRow, {
                sessionsById: sessionList.byId,
@@ -2064,10 +2141,11 @@ window.__ModuleLoader__.load({
                 label: `选择会话 ${item.title}`,
                 onChange: (checked, shiftKey) => toggleSelect(index, item.id, checked, shiftKey),
               },
-              onArchived: message => { toast.show(message); void hostSessions.reload() },
+              onArchived: message => { onDataChanged(); toast.show(message); void hostSessions.reload() },
               onPinned: message => { toast.show(message); void silentRefresh() },
               onDeleted: handleDeleted,
               onWorkspaceReadded: title => {
+                onDataChanged()
                 toast.show(t('workspaceReadded', { title }))
                 return silentRefresh()
               },
@@ -2307,12 +2385,37 @@ window.__ModuleLoader__.load({
             button(label, () => run(confirm), { icon: 'trash', className: 'dpt-danger', disabled: status.busy, 'aria-busy': status.busy }))))
     }
 
-    function useMcpList() {
+    // Allow an initial read to finish across tab switches. Only the visible tab schedules further reads.
+    function useListPolling(active, refresh, version = '') {
+      const latest = useRef(refresh)
+      const run = useRef(null)
+      useLayoutEffect(() => { latest.current = refresh })
+      useEffect(() => {
+        const controller = new AbortController()
+        let pending = false
+        const read = async () => {
+          if (pending) return
+          pending = true
+          try { await latest.current(controller.signal) } finally { pending = false }
+        }
+        run.current = read
+        return () => { controller.abort(); run.current = null }
+      }, [version])
+      useEffect(() => {
+        if (!active) return
+        void run.current?.()
+        const timer = setInterval(() => run.current?.(), 2500)
+        return () => clearInterval(timer)
+      }, [active, version])
+    }
+
+    function useMcpList(active, enabled) {
       const [view, setView] = useState(null)
       const [error, setError] = useState('')
       const [reloading, setReloading] = useState(false)
       const generation = useRef(0)
       async function refresh(signal, manual = false) {
+        if (!enabled) return
         const current = ++generation.current
         if (manual) setReloading(true)
         try {
@@ -2321,16 +2424,19 @@ window.__ModuleLoader__.load({
         } catch (error) {
           if (current === generation.current && !signal?.aborted) setError(error.message)
         } finally {
-          if (manual && current === generation.current) setReloading(false)
+          if (current === generation.current) setReloading(false)
         }
       }
       useEffect(() => {
-        const abort = new AbortController()
-        void refresh(abort.signal)
-        const timer = setInterval(() => refresh(abort.signal), 2500)
-        return () => { clearInterval(timer); abort.abort(); generation.current++ }
-      }, [])
-      return { view, error, reloading, refresh: () => refresh(undefined, true), dismissError: () => setError('') }
+        if (!enabled) {
+          generation.current++
+          setView(null)
+          setError('')
+          setReloading(false)
+        }
+      }, [enabled])
+      useListPolling(active && enabled, refresh, enabled)
+      return { view, error, reloading, refresh: () => refresh(undefined, true) }
     }
 
     const credentialSources = { file: '凭据文件', env: '环境变量', 'project-env': '项目 .env', 'user-env': '用户 .env' }
@@ -2647,8 +2753,10 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function McpPanel({ host, toast }) {
-      const { view, error, reloading, refresh, dismissError } = useMcpList()
+    function McpPanel({ host, toast, active }) {
+      const mcpAvailable = host.info?.mcp === true
+      const credentialsAvailable = host.info?.credentials === true
+      const { view, error, reloading, refresh } = useMcpList(active, mcpAvailable)
       const [query, search] = useState('')
       const [sourceFilter, setSourceFilter] = useState('all')
       const [statusFilter, setStatusFilter] = useState('all')
@@ -2658,13 +2766,14 @@ window.__ModuleLoader__.load({
       const [credentials, setCredentials] = useState(null)
       const [credentialsError, setCredentialsError] = useState('')
       const disclosure = useDisclosure()
-      const rows = (view?.servers ?? []).filter(row => row.source !== 'retired')
+      const rows = mcpAvailable ? (view?.servers ?? []).filter(row => row.source !== 'retired') : []
+      const mcpWritable = mcpAvailable && Boolean(view?.writable)
       const connectedCount = rows.filter(row => row.status === 'connected').length
       const issueCount = rows.filter(row => row.enabled && mcpIssues[row.status]).length
       const disabledCount = rows.filter(row => !row.enabled).length
 
       async function reloadCredentials(signal) {
-        if (host.info?.credentials === false) return
+        if (!credentialsAvailable) return
         try {
           const result = await request('credentials', { action: 'list' }, signal)
           if (!signal?.aborted) { setCredentials(result.credentials); setCredentialsError('') }
@@ -2674,7 +2783,7 @@ window.__ModuleLoader__.load({
       }
 
       useEffect(() => {
-        if (host.info?.credentials === false) return
+        if (!credentialsAvailable) return
         const abort = new AbortController()
         void reloadCredentials(abort.signal)
         return () => abort.abort()
@@ -2697,11 +2806,19 @@ window.__ModuleLoader__.load({
       const visibleRows = filtered.slice(0, scroller.limit)
       const openKeys = visibleRows.filter(row => disclosure.isOpen(row.name, Boolean(row.enabled && mcpIssues[row.status]))).map(row => row.name)
 
+      if (!host.info) {
+        if (host.loading) return empty('正在检查 MCP 与凭据服务…')
+        return h('div', { className: 'dpt-message' },
+          h('div', { className: 'dpt-message-text', role: 'alert' }, host.error || '无法读取 MCP 与凭据服务状态。'),
+          button('重新检查服务', host.check, { icon: 'refresh-cw' }))
+      }
+      if (!mcpAvailable && !credentialsAvailable) return empty('当前 DSH 配置未加载 MCP 与凭据服务。')
+
       return h('div', { className: 'dpt-panel' },
-        feedback(host.error || (host.info?.mcp === false ? '当前 DSH 配置未加载 MCP 服务。' : ''), true, host.dismiss),
-        feedback(error, true, dismissError),
+        error && feedback(`MCP 服务器列表读取失败：${error}`, true),
+        rows.length > 0 && !mcpWritable && muted('MCP 配置为只读。'),
         h('div', { className: 'dpt-toolbar' },
-          h(Segmented, {
+          mcpAvailable && h(Segmented, {
             label: 'MCP 状态筛选', value: statusFilter, onChange: setStatusFilter,
             items: [
               { value: 'all', label: '全部', count: view ? rows.length : null },
@@ -2720,15 +2837,15 @@ window.__ModuleLoader__.load({
             ]),
             hasActiveFilter && filtered.length > 0 && button('重置筛选', resetFilters, { icon: 'x', iconSize: 13 }),
             openKeys.length >= 2 && button('收起全部', () => disclosure.collapseAll(openKeys), { icon: 'chevrons-down-up', iconSize: 13 }),
-            iconButton('刷新 MCP', 'refresh-cw', () => { void refresh(); void reloadCredentials() }, { iconClass: reloading ? 'dpt-spin' : '', disabled: reloading, 'aria-busy': reloading }),
-            host.info?.credentials !== false && button(missingCredentials > 0 ? `凭据管理 (${missingCredentials})` : '凭据管理', () => setCredentialsOpen(!credentialsOpen), { icon: 'key-round', 'aria-expanded': credentialsOpen }),
-            primary('新增服务器', () => setEditor({ revision: view.revision }), { icon: 'plus', disabled: !view?.writable || Boolean(editor) }))),
-        credentialsOpen && h(CredentialsPanel, {
+            mcpAvailable && iconButton('刷新 MCP', 'refresh-cw', () => { void refresh(); void reloadCredentials() }, { iconClass: reloading ? 'dpt-spin' : '', disabled: reloading, 'aria-busy': reloading }),
+            credentialsAvailable && button(missingCredentials > 0 ? `凭据管理 (${missingCredentials})` : '凭据管理', () => setCredentialsOpen(!credentialsOpen), { icon: 'key-round', 'aria-expanded': credentialsOpen }),
+            mcpWritable && primary('新增服务器', () => setEditor({ revision: view.revision }), { icon: 'plus', disabled: Boolean(editor) }))),
+        credentialsAvailable && credentialsOpen && h(CredentialsPanel, {
           rows: credentials, error: credentialsError, notify: toast.show,
           onRefresh: () => void reloadCredentials(),
           onUpdated: async () => { await Promise.all([reloadCredentials(), refresh()]) },
         }),
-        editor && h('div', { className: 'dpt-card dpt-empty' }, h(McpEditor, {
+        mcpWritable && editor && h('div', { className: 'dpt-card dpt-empty' }, h(McpEditor, {
           ...editor, credentialNames, close: () => setEditor(null), saved: message => {
             toast.show(message); setEditor(null); void refresh(); void reloadCredentials()
           },
@@ -2744,11 +2861,28 @@ window.__ModuleLoader__.load({
               removed: name => { toast.show(`已移除服务器 · ${name}`); void reloadCredentials() },
             }))))
         })(), scroller.sentinel)
-          : empty(rows.length ? '没有符合条件的 MCP 服务器。' : view ? '暂无 MCP 服务器，点击右上角「新增服务器」添加。' : error ? '服务器列表暂不可用。' : '正在读取 MCP 服务器…', rows.length && hasActiveFilter ? resetFilters : undefined))
+          : empty(rows.length
+            ? '没有符合条件的 MCP 服务器。'
+            : !mcpAvailable ? 'MCP 服务不可用。可从「凭据管理」查看或更新 DSH 凭据。'
+              : error ? 'MCP 服务器列表读取失败。请点击「刷新 MCP」重试。'
+                : view ? (mcpWritable ? '暂无 MCP 服务器，点击右上角「新增服务器」添加。' : '暂无 MCP 服务器。当前配置为只读，无法新增服务器。')
+                  : '正在读取 MCP 服务器…', rows.length && hasActiveFilter ? resetFilters : undefined))
     }
 
     const skillSources = { 'project-dsh': '项目 · DSH', 'project-agents': '项目 · Agents', 'user-dsh': '个人 · DSH', 'user-agents': '个人 · Agents', bundled: '内置', runtime: '插件', custom: '自定义目录' }
     const skillSourceOrder = { 'project-dsh': 1, 'project-agents': 2, 'user-dsh': 3, 'user-agents': 4, custom: 5, runtime: 6, bundled: 7 }
+
+    function skillCatalogLabel(catalogScope, session) {
+      if (catalogScope?.kind === 'session') {
+        const title = session?.title || session?.displayTitle || catalogScope.sessionId || '当前会话'
+        return `Skill 目录作用域：继承当前会话「${title}」`
+      }
+      if (catalogScope?.kind === 'default' && catalogScope.fallback) {
+        return 'Skill 目录作用域：默认组合（当前会话不可用，已回退）'
+      }
+      if (catalogScope?.kind === 'default') return 'Skill 目录作用域：默认组合'
+      return 'Skill 目录作用域：全局'
+    }
 
     function SkillPreview({ preview, initialEditing = false, close, update }) {
       const [editing, setEditing] = useState(initialEditing)
@@ -2979,7 +3113,7 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function RepositorySkill({ repository, skill, scope, destination, installed, onInstall, t }) {
+    function RepositorySkill({ repository, skill, scope, destination, installed, catalogReady, onInstall, t }) {
       const [preview, setPreview] = useState('')
       const [comparing, setComparing] = useState(false)
       const [status, run, dismiss] = useAction()
@@ -2997,7 +3131,7 @@ window.__ModuleLoader__.load({
             button('安装', () => run(async () => {
               const result = await request('skills', { ...selection, action: 'repository-install', destination })
               await onInstall(result.name)
-            }), { icon: 'download', disabled: installed || status.busy, 'aria-busy': status.busy, 'aria-label': `安装 ${skill.name}` }))),
+            }), { icon: 'download', disabled: !catalogReady || Boolean(installed) || status.busy, 'aria-busy': status.busy, 'aria-label': `安装 ${skill.name}` }))),
         muted(skill.description),
         preview && h('pre', { className: 'dpt-mono', dir: 'ltr' }, preview),
         feedback(status.error ? status.message : '', true, dismiss),
@@ -3008,7 +3142,7 @@ window.__ModuleLoader__.load({
       const [removal, setRemoval] = useState(false)
       const [status, run, dismiss] = useAction()
       const skills = repository.skills.filter(skill => {
-        const isInstalled = installed.has(skill.name)
+        const isInstalled = installed?.has(skill.name)
         if (installFilter === 'available' && isInstalled) return false
         if (installFilter === 'installed' && !isInstalled) return false
         return matches(query, skill.name, skill.description)
@@ -3020,13 +3154,13 @@ window.__ModuleLoader__.load({
         title: repository.name,
         detail: hasRepoFilter
           ? `匹配 ${skills.length} / ${repository.skills.length} 个 Skill`
-          : `${repository.skills.length} 个可安装 Skill`,
+          : `${repository.skills.length} 个 Skill`,
         badge: '已同步', tone: 'ready', ...disclosure,
       },
       h('div', { className: 'dpt-drawer-bar' },
         h('div', { className: 'dpt-drawer-facts' },
           h('span', null, '来源', h('a', { href: repository.url, target: '_blank', rel: 'noreferrer' }, 'GitHub ↗')),
-          h('span', null, '同步时间', h('strong', null, new Date(repository.checkedAt).toLocaleString()))),
+          h('span', null, '同步时间', h('strong', null, formatTimestampDetails(repository.checkedAt)))),
         h('div', { className: 'dpt-actions' },
           button('刷新仓库', () => run(async () => {
             const result = await request('skills', { action: 'repository-refresh', repositoryId: repository.id })
@@ -3039,7 +3173,7 @@ window.__ModuleLoader__.load({
       skills.length ? h('ul', { className: `dpt-repo-skills${visibleSkills.length > 10 ? ' dpt-repo-scroll' : ''}`, 'aria-label': '仓库 Skill' },
         visibleSkills.map(skill => h(RepositorySkill, {
           key: `${repository.commit}:${skill.id}:${destination}`, repository,
-          skill, scope, destination, installed: installed.get(skill.name), onInstall, t,
+          skill, scope, destination, installed: installed?.get(skill.name), catalogReady: Boolean(installed), onInstall, t,
         })),
         scroller.sentinel) :
         muted(hasRepoFilter ? '仓库中没有符合筛选条件的 Skill。' : '仓库中未发现 Skill。'),
@@ -3071,7 +3205,7 @@ window.__ModuleLoader__.load({
         )
         return () => abort.abort()
       }, [])
-      const installed = new Map(installedRows?.map(skill => [skill.name, skill]))
+      const installed = installedRows && new Map(installedRows.map(skill => [skill.name, skill]))
       const hasRepoFilter = Boolean(query.trim()) || installFilter !== 'all'
       async function add() {
         const { repository } = await request('skills', { action: 'repository-add', url: url.trim() })
@@ -3091,16 +3225,16 @@ window.__ModuleLoader__.load({
           feedback(failure, true, () => setFailure('')), feedback(status.error ? status.message : '', true, dismiss)),
         repositories?.length > 0 && h(React.Fragment, null,
           h('div', { className: 'dpt-bar' }, filterInput('搜索仓库 Skill', query, search),
-            pick('仓库安装状态', installFilter, setInstallFilter, [
+            installed && pick('仓库安装状态', installFilter, setInstallFilter, [
               option('all', '全部状态'),
               option('available', '仅未安装'),
               option('installed', '已安装'),
             ]),
-            pick('仓库 Skill 安装位置', destination, setDestination, [scope.workspaceId && option('project', '当前项目'), option('personal', '个人 DSH')].filter(Boolean)),
+            installed && pick('仓库 Skill 安装位置', destination, setDestination, [scope.workspaceId && option('project', '当前项目'), option('personal', '个人 DSH')].filter(Boolean)),
             hasRepoFilter && button('重置筛选', () => { search(''); setInstallFilter('all') }, { icon: 'x', iconSize: 13 })),
           h('ul', { className: 'dpt-card' }, repositories.map(repository => h(RepositoryRow, {
             key: repository.id,
-            repository, query, installFilter, scope, destination, installed, notify, t,
+            repository, query, installFilter: installed ? installFilter : 'all', scope, destination, installed, notify, t,
             disclosure: disclosure(repository.id, added === repository.id),
             update: async refreshed => {
               setRepositories(previous => previous.map(item => item.id === refreshed.id ? refreshed : item))
@@ -3265,7 +3399,10 @@ window.__ModuleLoader__.load({
       const [query, search] = useState('')
       const [sourceFilter, setSourceFilter] = useState('all')
       const [permFilter, setPermFilter] = useState('all')
-      const [rows, setRows] = useState(null)
+      const [catalog, setCatalog] = useState(null)
+      const skillsUnavailable = host.info?.skills === false
+      const rows = skillsUnavailable ? null : catalog?.skills ?? null
+      const catalogScope = catalog?.catalogScope
       const [error, setError] = useState('')
       const [reloading, setReloading] = useState(false)
       const [importing, setImporting] = useState(false)
@@ -3278,34 +3415,34 @@ window.__ModuleLoader__.load({
         const currentGen = ++generation.current
         if (manual) setReloading(true)
         try {
-          const { skills } = await request('skills', { ...scope, action: 'list' }, signal)
-          if (generation.current === currentGen && !signal?.aborted) { setRows(skills); setError('') }
+          const result = await request('skills', { ...scope, action: 'list' }, signal)
+          if (generation.current === currentGen && !signal?.aborted) { setCatalog(result); setError('') }
         } catch (error) {
-          if (generation.current === currentGen && !signal?.aborted) setError(error.message)
+          if (generation.current === currentGen && !signal?.aborted) { setCatalog(null); setError(error.message) }
         } finally {
-          if (manual && generation.current === currentGen) setReloading(false)
+          if (generation.current === currentGen) setReloading(false)
         }
       }
       useEffect(() => {
         const abort = new AbortController()
-        setRows(null)
+        setCatalog(null)
         setImporting(false)
         setError('')
-        void refresh(abort.signal)
+        if (!skillsUnavailable) void refresh(abort.signal)
         return () => { generation.current++; abort.abort() }
-      }, [workspace, main?.id])
+      }, [workspace, main?.id, skillsUnavailable])
 
       const allRows = rows ?? []
       const editableCount = allRows.filter(row => row.editable).length
       const projectCount = allRows.filter(row => row.source?.startsWith('project-')).length
       const personalCount = allRows.filter(row => row.source?.startsWith('user-')).length
-      const builtinPluginCount = allRows.filter(row => row.source === 'bundled' || row.source === 'runtime' || row.source === 'custom').length
+      const readonlyCount = allRows.filter(row => !row.editable).length
 
       const shown = allRows.filter(row => {
         if (sourceFilter === 'editable' && !row.editable) return false
         if (sourceFilter === 'project' && !row.source?.startsWith('project-')) return false
         if (sourceFilter === 'personal' && !row.source?.startsWith('user-')) return false
-        if (sourceFilter === 'readonly' && !(row.source === 'bundled' || row.source === 'runtime' || row.source === 'custom')) return false
+        if (sourceFilter === 'readonly' && row.editable) return false
         if (permFilter === 'model' && !row.modelInvocable) return false
         if (permFilter === 'user' && !row.userInvocable) return false
         if (permFilter === 'restricted' && row.modelInvocable && row.userInvocable) return false
@@ -3326,22 +3463,23 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'dpt-panel' },
-        feedback(host.error || (host.info?.skills === false ? '当前 DSH 配置未加载 Skill 服务。' : ''), true, host.dismiss),
-        feedback(error, true, () => setError('')),
+        feedback(host.error, true, host.dismiss),
+        !skillsUnavailable && feedback(error, true),
+        !skillsUnavailable && catalogScope && muted(skillCatalogLabel(catalogScope, sessionList.byId[catalogScope.sessionId])),
         h('div', { className: 'dpt-toolbar' },
-          h(Segmented, {
+          rows && h(Segmented, {
             label: 'Skill 来源筛选', value: sourceFilter, onChange: setSourceFilter,
             items: [
               { value: 'all', label: '全部', count: rows ? allRows.length : null },
               { value: 'editable', label: '可编辑', count: rows ? editableCount : null },
               ...(projectCount > 0 ? [{ value: 'project', label: '项目', count: projectCount }] : []),
               ...(personalCount > 0 ? [{ value: 'personal', label: '个人', count: personalCount }] : []),
-              { value: 'readonly', label: '只读', count: rows ? builtinPluginCount : null },
+              { value: 'readonly', label: '只读', count: rows ? readonlyCount : null },
             ],
           }),
           h('div', { className: 'dpt-toolbar-right' },
-            filterInput('搜索 Skill', query, search),
-            pick('调用权限', permFilter, setPermFilter, [
+            rows && filterInput('搜索 Skill', query, search),
+            rows && pick('调用权限', permFilter, setPermFilter, [
               option('all', '全部权限'),
               option('model', '模型可调用'),
               option('user', '手动可调用'),
@@ -3353,18 +3491,18 @@ window.__ModuleLoader__.load({
             ]),
             hasActiveFilter && shown.length > 0 && button('重置筛选', resetFilters, { icon: 'x', iconSize: 13 }),
             openKeys.length >= 2 && button('收起全部', () => disclosure.collapseAll(openKeys), { icon: 'chevrons-down-up', iconSize: 13 }),
-            iconButton('刷新 Skill', 'refresh-cw', () => refresh(undefined, true), { iconClass: reloading ? 'dpt-spin' : '', disabled: reloading, 'aria-busy': reloading }),
+            !skillsUnavailable && iconButton('刷新 Skill', 'refresh-cw', () => refresh(undefined, true), { iconClass: reloading ? 'dpt-spin' : '', disabled: reloading, 'aria-busy': reloading }),
             host.info?.instructions !== false && button('指令文件', () => setInstructionsOpen(!instructionsOpen), { icon: 'file-text', 'aria-expanded': instructionsOpen }),
-            button('仓库管理', () => setLibrary(!library), { icon: 'git-branch', 'aria-expanded': library }),
-            primary('导入 Skill', () => setImporting(true), { icon: 'folder-plus', disabled: !rows || importing }))),
-        instructionsOpen && h(InstructionsPanel, { key: workspace, workspaceId: workspace, notify: toast.show }),
-        library && h(SkillRepositoryPanel, {
+            !skillsUnavailable && button('仓库管理', () => setLibrary(!library), { icon: 'git-branch', 'aria-expanded': library }),
+            !skillsUnavailable && primary('导入 Skill', () => setImporting(true), { icon: 'folder-plus', disabled: !rows || importing }))),
+        instructionsOpen && host.info?.instructions !== false && h(InstructionsPanel, { key: workspace, workspaceId: workspace, notify: toast.show }),
+        library && !skillsUnavailable && h(SkillRepositoryPanel, {
           key: workspace, scope, installedRows: rows, notify: toast.show, t,
           refreshInstalled: () => refresh(),
           onInstall: async name => { toast.show(`已从仓库安装 ${name}`); await refresh() },
           onRemove: () => toast.show('仓库已移除，已安装的 Skill 已保留'),
         }),
-        importing && h('div', { className: 'dpt-card dpt-empty' }, h(SkillImport, {
+        importing && rows && !skillsUnavailable && h('div', { className: 'dpt-card dpt-empty' }, h(SkillImport, {
           workspace, navigation, close: () => setImporting(false), save: async payload => {
             const result = await request('skills', { ...scope, action: 'import', ...payload })
             setImporting(false); toast.show(`已导入 ${result.name}`); await refresh()
@@ -3380,7 +3518,11 @@ window.__ModuleLoader__.load({
                 h('p', null, `已移除 ${row.name} 至恢复目录`),
                 h(PathLine, { value, label: '恢复目录' })), { sticky: true }),
             })))), scroller.sentinel)
-          : empty(rows ? '没有符合条件的 Skill。' : error ? 'Skill 列表暂不可用。' : '正在发现 Skill…', rows && hasActiveFilter ? resetFilters : undefined))
+          : empty(rows
+            ? allRows.length ? '没有符合条件的 Skill。' : '当前范围没有 Skill。'
+            : skillsUnavailable ? '当前 DSH 配置未加载 Skill 服务。'
+              : error ? 'Skill 列表暂不可用。'
+                : '正在发现 Skill…', allRows.length > 0 && hasActiveFilter ? resetFilters : undefined))
     }
 
     const jobStates = { running: '运行中', stopping: '停止中', completed: '已完成', killed: '已停止', failed: '已失败' }
@@ -3404,7 +3546,7 @@ window.__ModuleLoader__.load({
         return `每周 ${days} ${item.time ?? ''}`.trim()
       }
       if (item.kind === 'cron') return `Cron ${item.expression ?? ''}`.trim()
-      if (item.kind === 'rrule') return `RRule`
+      if (item.kind === 'rrule') return 'RRule'
       return item.kind
     }
 
@@ -3431,27 +3573,43 @@ window.__ModuleLoader__.load({
       } catch { return formatIsoShort(iso) }
     }
 
+    function dashboardDayLabel(value, timeZone) {
+      try {
+        return new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric', timeZone: timeZone || undefined }).format(new Date(value))
+      } catch { return formatIsoShort(value).split(' ')[0] }
+    }
+
     function ScheduleCalendar({ schedules, sessionTitleById, navigation }) {
       const [mode, setMode] = useState('month')
       const [anchor, setAnchor] = useState(() => new Date())
       const [detailMode, setDetailMode] = useState('day')
       const [selected, select] = useState('')
-      const [dashboard, setDashboard] = useState(null)
+      const [snapshot, setSnapshot] = useState(null)
+      const [loading, setLoading] = useState(true)
       const [error, setError] = useState('')
+      const [revision, setRevision] = useState(0)
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-      const catalogRevision = JSON.stringify(schedules.map(item => [item.id, item.updatedAt, item.status, item.executionActive, item.scheduledAt, item.lastDelivery?.deliveredAt]))
+      const periodKey = `${mode}:${dashboardDateKey(anchor.toISOString(), timeZone) ?? anchor.toISOString()}:${timeZone}`
+      const dashboard = snapshot?.period === periodKey ? snapshot.data : null
+      const catalogRevision = JSON.stringify(schedules.map(item => [item.id, item.updatedAt, item.status, item.executionActive, item.scheduledAt, item.lastDelivery?.deliveredAt, item.rrule]))
       useEffect(() => {
         const abort = new AbortController()
+        setLoading(true)
         setError('')
-        setDashboard(null)
         request('schedule', { action: 'dashboard', mode, anchor: anchor.toISOString(), timeZone }, abort.signal).then(result => {
-          if (!abort.signal.aborted) setDashboard(result)
-        }).catch(err => { if (!abort.signal.aborted) setError(err.message) })
+          if (!abort.signal.aborted) {
+            setSnapshot({ period: periodKey, data: result })
+            setLoading(false)
+          }
+        }).catch(err => { if (!abort.signal.aborted) { setError(err.message); setLoading(false) } })
         return () => abort.abort()
-      }, [catalogRevision, mode, anchor, timeZone])
+      }, [catalogRevision, mode, anchor, timeZone, revision, periodKey])
       const days = dashboard?.days ?? []
       const anchorDay = dashboardDateKey(anchor.toISOString(), timeZone)
+      const todayKey = dashboardDateKey(new Date().toISOString(), timeZone)
+      const todayInView = days.some(day => day.key === todayKey && day.inRange)
       const selectedDay = days.some(day => day.key === selected) ? selected : anchorDay
+      const todayActive = todayInView && selectedDay === todayKey && detailMode === 'day'
       const occurrencesByDay = new Map(days.map(day => [day.key, []]))
       for (const occurrence of dashboard?.occurrences ?? []) {
         const key = dashboardDateKey(occurrence.at, timeZone)
@@ -3466,8 +3624,14 @@ window.__ModuleLoader__.load({
       const retention = history.find(item => item.retention)?.retention
       const historyItems = (dashboard?.occurrences ?? []).filter(item => item.observed).sort((a, b) => b.at.localeCompare(a.at))
       const counts = dashboard?.stateCounts
-      const rangeLabel = mode === 'week' && days.length
-        ? `${days[0].month}/${days[0].day} – ${days.at(-1).month}/${days.at(-1).day}`
+      const weekStart = new Date(anchor)
+      weekStart.setDate(anchor.getDate() - anchor.getDay())
+      const weekEnd = new Date(weekStart)
+      weekEnd.setDate(weekStart.getDate() + 6)
+      const rangeLabel = mode === 'week'
+        ? days.length
+          ? `${days[0].month}/${days[0].day} – ${days.at(-1).month}/${days.at(-1).day}`
+          : `${dashboardDayLabel(weekStart, timeZone)} – ${dashboardDayLabel(weekEnd, timeZone)}`
         : `${anchor.getFullYear()} 年 ${anchor.getMonth() + 1} 月`
       function shift(direction) {
         select('')
@@ -3485,15 +3649,25 @@ window.__ModuleLoader__.load({
         }
         setMode(value)
       }
+      function goToday() {
+        const now = new Date()
+        select(todayKey ?? '')
+        setDetailMode('day')
+        setAnchor(now)
+      }
+      const discloseRule = useDisclosure()
       function scheduleRow(item) {
         const target = item.targetSessionId
         const title = target && (sessionTitleById(target) || '目标会话')
         const timing = item.observed ? (item.delaySeconds == null ? '延迟未知' : `延迟 ${item.delaySeconds.toFixed(1)} 秒`) : ''
+        const zoneLabel = item.timeZone ? `规则时区 ${item.timeZone}` : ''
         return h(DisclosureRow, { key: item.id, title: item.title,
-          detail: [dashboardDateLabel(item.at, timeZone), timing].filter(Boolean).join(' · '),
+          ...(item.rrule ? discloseRule(item.id) : {}),
+          detail: [dashboardDateLabel(item.at, timeZone), timing, zoneLabel].filter(Boolean).join(' · '),
           badge: item.observed ? '已投递' : '下一次触发', tone: item.observed ? 'ready' : 'info',
           alwaysActions: target && iconButton(`打开会话 ${title}`, 'external-link', () => navigation.openSession(target), { className: 'dpt-row-icon-btn' }),
-        })
+        },
+        item.rrule && h('pre', { className: 'dpt-mono', 'aria-label': '重复规则（原文）' }, item.rrule))
       }
       const detail = detailMode === 'history' ? historyItems.slice(0, 10) : detailMode === 'upcoming' ? upcoming.slice(0, 8) : dayItems
       const detailRows = detail.map(scheduleRow)
@@ -3513,9 +3687,10 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dpt-calendar-nav dpt-actions' },
             button('上一个', () => shift(-1), { className: 'dpt-row-btn' }),
             h('strong', { 'aria-live': 'polite' }, rangeLabel),
-            button('下一个', () => shift(1), { className: 'dpt-row-btn' }))),
-        error && feedback(error, true),
-        !dashboard && !error && empty('正在读取调度数据…'),
+            button('下一个', () => shift(1), { className: 'dpt-row-btn' }),
+            button('今天', goToday, { className: 'dpt-row-btn', disabled: todayActive, 'aria-current': todayActive ? 'date' : undefined }))),
+        error && h('div', { className: 'dpt-actions dpt-calendar-feedback' }, feedback(error, true), button('重试', () => setRevision(value => value + 1), { icon: 'refresh-cw' })),
+        !dashboard && loading && !error && empty('正在读取调度数据…'),
         dashboard && h(React.Fragment, null,
           h('div', { className: 'dpt-drawer-bar' },
             muted(`活跃 ${counts.active} · 暂停 ${counts.paused} · 结束 ${counts.ended}${counts.executing > 0 ? ` · 执行中 ${counts.executing}` : ''}`),
@@ -3525,8 +3700,9 @@ window.__ModuleLoader__.load({
             days.map(day => {
               const events = occurrencesByDay.get(day.key) ?? []
               return h('button', { type: 'button', key: day.key, className: 'dpt-calendar-day',
-                'aria-label': `${day.year} 年 ${day.month} 月 ${day.day} 日${events.length ? `，${events.length} 条记录` : ''}`,
-                'aria-pressed': selectedDay === day.key, 'data-outside': !day.inRange || undefined,
+                'aria-label': `${day.year} 年 ${day.month} 月 ${day.day} 日${day.key === todayKey ? '，今天' : ''}${events.length ? `，${events.length} 条记录` : ''}`,
+                'aria-pressed': selectedDay === day.key, 'aria-current': day.key === todayKey ? 'date' : undefined,
+                'data-outside': !day.inRange || undefined, 'data-today': day.key === todayKey || undefined,
                 onClick: () => { select(day.key); setDetailMode('day') },
               },
               h('span', { className: 'dpt-calendar-date' }, day.day, events.length > 0 && h('span', { className: 'dpt-calendar-dot', 'aria-hidden': true })),
@@ -3545,43 +3721,28 @@ window.__ModuleLoader__.load({
           detailMode === 'history' && muted([historyPartial && '部分历史不可用', retention && `每项保留 ${retention.records} 条 / ${retention.days} 天`].filter(Boolean).join(' · '))))
     }
 
-    function useTasksData(host) {
-      const [jobs, setJobs] = useState(null)
-      const [schedules, setSchedules] = useState(null)
-      const [error, setError] = useState('')
-      const [reloading, setReloading] = useState(false)
+    function useTaskList(feature, resultKey, enabled, active) {
+      const [state, setState] = useState({ rows: null, error: '', reloading: false })
       const generation = useRef(0)
-
+      useEffect(() => {
+        if (!enabled) setState({ rows: null, error: '', reloading: false })
+        return () => { generation.current++ }
+      }, [enabled])
       async function refresh(signal, manual = false) {
+        if (!enabled) return
         const current = ++generation.current
-        if (manual) setReloading(true)
-        const errs = []
-        const jobsPromise = host.info?.jobs === false
-          ? Promise.resolve(null)
-          : request('jobs', { action: 'list' }, signal).then(res => res.jobs, err => { if (!signal?.aborted) errs.push(err.message); return null })
-        const schedulePromise = host.info?.schedule === false
-          ? Promise.resolve(null)
-          : request('schedule', { action: 'list' }, signal).then(res => res.schedules, err => { if (!signal?.aborted) errs.push(err.message); return null })
+        if (manual) setState(previous => ({ ...previous, reloading: true }))
         try {
-          const [nextJobs, nextSchedules] = await Promise.all([jobsPromise, schedulePromise])
-          if (current === generation.current && !signal?.aborted) {
-            if (nextJobs !== null) setJobs(nextJobs)
-            if (nextSchedules !== null) setSchedules(nextSchedules)
-            setError(errs.join('；'))
-          }
-        } finally {
-          if (manual && current === generation.current) setReloading(false)
+          const result = await request(feature, { action: 'list' }, signal)
+          const rows = result[resultKey]
+          if (!Array.isArray(rows)) throw new Error('服务返回的列表格式无效。')
+          if (current === generation.current && !signal?.aborted) setState({ rows, error: '', reloading: false })
+        } catch (error) {
+          if (current === generation.current && !signal?.aborted) setState(previous => ({ ...previous, error: error.message, reloading: false }))
         }
       }
-
-      useEffect(() => {
-        const abort = new AbortController()
-        void refresh(abort.signal)
-        const timer = setInterval(() => refresh(abort.signal), 2500)
-        return () => { clearInterval(timer); abort.abort(); generation.current++ }
-      }, [host.info?.jobs, host.info?.schedule])
-
-      return { jobs, schedules, error, reloading, refresh: () => refresh(undefined, true), dismissError: () => setError('') }
+      useListPolling(active && enabled, refresh)
+      return { ...state, rows: enabled ? state.rows : null, refresh: () => refresh(undefined, true) }
     }
 
     function JobRow({ job, sessionTitle, navigation, disclosure, refresh, notify }) {
@@ -3636,8 +3797,8 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dpt-drawer-facts' },
           h('span', null, '任务 ID', code(job.id)),
           job.owner && h('span', null, '所属会话', code(job.owner)),
-          job.startedAt > 0 && h('span', null, '启动', h('strong', null, new Date(job.startedAt).toLocaleString())),
-          job.finishedAt > 0 && h('span', null, '结束', h('strong', null, new Date(job.finishedAt).toLocaleString())),
+          job.startedAt > 0 && h('span', null, '启动', h('strong', null, formatTimestampDetails(job.startedAt))),
+          job.finishedAt > 0 && h('span', null, '结束', h('strong', null, formatTimestampDetails(job.finishedAt))),
           Number.isInteger(job.exitCode) && h('span', null, '退出码', code(String(job.exitCode)))),
         h('div', { className: 'dpt-actions' },
           job.owner && button('打开会话', () => run(() => navigation.openSession(job.owner)), { icon: 'external-link', disabled: status.busy }),
@@ -3750,8 +3911,9 @@ window.__ModuleLoader__.load({
       h('div', { className: 'dpt-drawer-bar' },
         h('div', { className: 'dpt-drawer-facts' },
           h('span', null, '任务 ID', code(item.id)),
-          item.scheduledAt && !isEnded && h('span', null, '下次触发', h('strong', null, new Date(item.scheduledAt).toLocaleString())),
+          item.scheduledAt && !isEnded && h('span', null, '下次触发（本地）', h('strong', null, formatTimestampDetails(item.scheduledAt))),
           item.timeZone && h('span', null, '时区', code(item.timeZone)),
+          item.rrule && h('span', null, '重复规则（原文）', code(item.rrule)),
           targetSessionId && h('span', null, '目标会话', code(targetSessionId))),
         h('div', { className: 'dpt-actions' },
           !isEnded && button('立即运行', runNow, { icon: 'play', disabled: status.busy || item.executionActive }),
@@ -3767,7 +3929,7 @@ window.__ModuleLoader__.load({
           button('关闭历史', () => setHistory(null), { icon: 'x', iconSize: 13 })),
         history.records.length > 0
           ? h('ul', { className: 'dpt-file-list dpt-scroll-box' }, history.records.map(rec => h('li', { key: rec.messageId || rec.deliveredAt },
-            h('span', null, new Date(rec.deliveredAt).toLocaleString(), ' · ', code(rec.targetSessionId)),
+            h('span', null, formatTimestampDetails(rec.deliveredAt), ' · ', code(rec.targetSessionId)),
             h('span', null, `计划 ${formatIsoShort(rec.scheduledAt)}`))))
           : muted('尚无投递记录。')),
       removal && h(Confirm, {
@@ -3785,8 +3947,15 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function TasksPanel({ sessionList, navigation, host, toast }) {
-      const { jobs, schedules, error, reloading, refresh, dismissError } = useTasksData(host)
+    function TasksPanel({ sessionList, navigation, host, toast, active }) {
+      const jobsAvailable = Boolean(host.info && host.info.jobs !== false)
+      const scheduleAvailable = Boolean(host.info && host.info.schedule !== false)
+      const jobsState = useTaskList('jobs', 'jobs', jobsAvailable, active)
+      const scheduleState = useTaskList('schedule', 'schedules', scheduleAvailable, active)
+      const jobs = jobsState.rows
+      const schedules = scheduleState.rows
+      const refresh = () => Promise.all([jobsState.refresh(), scheduleState.refresh()])
+      const reloading = jobsState.reloading || scheduleState.reloading
       const [kindFilter, setKindFilter] = useState('all')
       const [stateFilter, setStateFilter] = useState('all')
       const [query, search] = useState('')
@@ -3806,7 +3975,7 @@ window.__ModuleLoader__.load({
         return row?.title || (row?.displayTitle !== id && row?.displayTitle) || ''
       }
 
-      const filteredJobs = kindFilter === 'schedule' ? [] : jobItems.filter(job => {
+      const filteredJobs = kindFilter === 'schedule' || !jobsAvailable ? [] : jobItems.filter(job => {
         const live = job.status === 'running' || job.status === 'stopping'
         if (stateFilter === 'active' && !live) return false
         if (stateFilter === 'paused') return false
@@ -3814,7 +3983,7 @@ window.__ModuleLoader__.load({
         return matches(query, job.label, job.id, job.kind, job.owner ?? '', sessionTitleById(job.owner), job.detail ?? '')
       })
 
-      const filteredSchedules = kindFilter === 'jobs' ? [] : scheduleItems.filter(item => {
+      const filteredSchedules = kindFilter === 'jobs' || !scheduleAvailable ? [] : scheduleItems.filter(item => {
         if (stateFilter === 'active' && item.status !== 'active') return false
         if (stateFilter === 'paused' && item.status !== 'paused') return false
         if (stateFilter === 'ended' && item.status !== 'ended') return false
@@ -3825,19 +3994,38 @@ window.__ModuleLoader__.load({
       const totalShown = filteredJobs.length + filteredSchedules.length
       const hasActiveFilter = Boolean(query.trim()) || stateFilter !== 'all'
       const resetFilters = () => { search(''); setStateFilter('all') }
-      const showingCalendar = calendarOpen && kindFilter !== 'jobs'
-      const ready = jobs !== null || schedules !== null || (host.info?.jobs === false && host.info?.schedule === false)
+      const showingCalendar = calendarOpen && kindFilter !== 'jobs' && scheduleAvailable && schedules !== null
+      const availableLists = [jobsAvailable && jobsState, scheduleAvailable && scheduleState].filter(Boolean)
+      const selectedLists = kindFilter === 'all' ? availableLists : [kindFilter === 'jobs' ? jobsState : scheduleState]
+      const complete = selectedLists.every(list => list.rows !== null && !list.error)
+      const failed = selectedLists.some(list => list.error)
+      const totalKnown = availableLists.length > 0 && availableLists.every(list => list.rows !== null && !list.error)
+      const retryMessage = (label, message, retry, busy) => h('div', { className: 'dpt-message' },
+        h('div', { className: 'dpt-message-text', role: 'alert' }, message),
+        button(label, retry, { icon: 'refresh-cw', disabled: busy }))
 
+      useEffect(() => {
+        if (kindFilter === 'jobs' && !jobsAvailable) setKindFilter(scheduleAvailable ? 'schedule' : 'all')
+        if (kindFilter === 'schedule' && !scheduleAvailable) setKindFilter(jobsAvailable ? 'jobs' : 'all')
+        if (!scheduleAvailable && calendarOpen) setCalendarOpen(false)
+      }, [calendarOpen, jobsAvailable, kindFilter, scheduleAvailable])
+
+      if (!host.info) return host.error
+        ? retryMessage('重新检查任务服务', host.error, host.check, host.loading)
+        : empty('正在检查任务服务…')
+      if (!availableLists.length) return empty('当前 DSH 配置未加载后台任务与定时调度服务。')
       return h('div', { className: 'dpt-panel' },
-        feedback(host.error || (host.info?.jobs === false && host.info?.schedule === false ? '当前 DSH 配置未加载后台任务与定时调度服务。' : ''), true, host.dismiss),
-        feedback(error, true, dismissError),
+        !jobsAvailable && muted('当前 DSH 配置未加载后台任务服务。'),
+        !scheduleAvailable && muted('当前 DSH 配置未加载定时调度服务。'),
+        jobsAvailable && jobsState.error && retryMessage('重试读取后台任务', `后台任务读取失败：${jobsState.error}`, jobsState.refresh, jobsState.reloading),
+        scheduleAvailable && scheduleState.error && retryMessage('重试读取定时调度', `定时调度读取失败：${scheduleState.error}`, scheduleState.refresh, scheduleState.reloading),
         h('div', { className: 'dpt-toolbar' },
           h(Segmented, {
             label: '任务类型筛选', value: kindFilter, onChange: setKindFilter,
             items: [
-              { value: 'all', label: '全部', count: ready ? jobItems.length + scheduleItems.length : null },
-              { value: 'jobs', label: '后台任务', count: jobs ? jobItems.length : null, alert: liveJobCount > 0 },
-              { value: 'schedule', label: '定时调度', count: schedules ? scheduleItems.length : null, alert: activeScheduleCount > 0 },
+              { value: 'all', label: '全部', count: totalKnown ? jobItems.length + scheduleItems.length : null },
+              { value: 'jobs', label: '后台任务', count: jobs?.length, alert: liveJobCount > 0, disabled: !jobsAvailable },
+              { value: 'schedule', label: '定时调度', count: schedules?.length, alert: activeScheduleCount > 0, disabled: !scheduleAvailable },
             ],
           }),
           h('div', { className: 'dpt-toolbar-right' },
@@ -3851,7 +4039,7 @@ window.__ModuleLoader__.load({
               ]),
               hasActiveFilter && totalShown > 0 && button('重置筛选', resetFilters, { icon: 'x', iconSize: 13 }),
               endedScheduleCount > 0 && kindFilter !== 'jobs' && button(`清理已结束 (${endedScheduleCount})`, () => setClearingEnded(true), { icon: 'trash', iconSize: 13 })),
-            kindFilter !== 'jobs' && button(calendarOpen ? '关闭日历' : '调度日历', () => setCalendarOpen(!calendarOpen), { icon: 'clock', 'aria-expanded': calendarOpen }),
+            scheduleAvailable && kindFilter !== 'jobs' && button(calendarOpen ? '关闭日历' : '调度日历', () => setCalendarOpen(!calendarOpen), { icon: 'clock', 'aria-expanded': calendarOpen, disabled: schedules === null }),
             iconButton('刷新任务与调度', 'refresh-cw', refresh, { iconClass: reloading ? 'dpt-spin' : '', disabled: reloading, 'aria-busy': reloading }))),
          showingCalendar ? h(ScheduleCalendar, { schedules: scheduleItems, sessionTitleById, navigation })
           : totalShown > 0
@@ -3870,9 +4058,9 @@ window.__ModuleLoader__.load({
                 navigation, refresh, notify: toast.show,
                 disclosure: disclosure(`schedule:${item.id}`),
               }))))
-          : empty(ready
+          : !failed && empty(complete
             ? (hasActiveFilter ? '没有符合条件的任务或定时调度。' : '当前没有后台任务或定时调度。')
-            : '正在读取后台任务与定时调度…', ready && hasActiveFilter ? resetFilters : undefined),
+            : '正在读取后台任务与定时调度…', complete && hasActiveFilter ? resetFilters : undefined),
         clearingEnded && h(Confirm, {
           title: `清理 ${endedScheduleCount} 条已结束的定时任务`,
           label: '确认清理',
@@ -3888,7 +4076,7 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    function useEnvironmentOverview(enabled = true) {
+    function useEnvironmentOverview(dataVersion) {
       const [state, setState] = useState({ loading: true, data: null, error: '' })
       const generation = useRef(0)
       async function reload(signal) {
@@ -3902,11 +4090,10 @@ window.__ModuleLoader__.load({
         }
       }
       useEffect(() => {
-        if (!enabled) return undefined
         const abort = new AbortController()
         void reload(abort.signal)
         return () => { abort.abort(); generation.current++ }
-      }, [enabled])
+      }, [dataVersion])
       return { ...state, reload }
     }
 
@@ -3966,7 +4153,7 @@ window.__ModuleLoader__.load({
       const orphan = data.orphan?.sessionCount > 0 ? data.orphan : null
       if (!data.capabilities.workspaces) return empty('当前 Host 未提供工作区列表。')
       if (!workspaces.length && !orphan) return empty('暂无已登记工作区。')
-      const rows = orphan ? [...workspaces, { ...orphan, workspaceId: 'orphan', title: '未登记工作目录' }] : workspaces
+      const rows = orphan ? [...workspaces, { ...orphan, workspaceId: 'orphan', title: '未登记工作目录', registered: false }] : workspaces
       return h('ul', { className: 'dpt-card', 'aria-label': '工作区健康' }, rows.map(row => {
         const isOrphan = row.workspaceId === 'orphan'
         const folder = row.folder?.state ?? 'unknown'
@@ -3980,7 +4167,7 @@ window.__ModuleLoader__.load({
           detail: [`${row.sessionCount} 个会话`, recent > 0 && formatShortTime(recent)].filter(Boolean).join(' · '),
           badge: status, tone: !isOrphan && folder === 'available' ? 'ready' : 'attention',
           ...disclose(row.workspaceId || row.path),
-          alwaysActions: button('查看会话', () => openSessions(row.workspaceId), { className: 'dpt-row-btn', icon: 'message-square', disabled: !row.workspaceId }),
+          alwaysActions: button('查看会话', () => openSessions(row.workspaceId, row.activeCount ? 'active' : row.archivedCount ? 'archived' : 'subagent'), { className: 'dpt-row-btn', icon: 'message-square', disabled: !row.workspaceId || !row.sessionCount }),
           'data-environment-workspace': row.workspaceId,
         },
         h(DataFacts, { items: [
@@ -3992,14 +4179,15 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function EnvironmentPanel({ state, sessionList, openSessions }) {
+    function EnvironmentPanel({ dataVersion, sessionList, openSessions }) {
+      const state = useEnvironmentOverview(dataVersion)
       const [view, setView] = useState('presets')
       const { data } = state
       return h('div', { className: 'dpt-panel', 'aria-busy': state.loading },
         h('div', { className: 'dpt-toolbar' },
           h(Segmented, { label: '环境视图', value: view, onChange: setView, items: [
             { value: 'presets', label: 'Agent 预设', count: data?.presets?.length },
-            { value: 'workspaces', label: '工作区健康', count: data?.workspaces?.length },
+            { value: 'workspaces', label: '工作区健康', count: data ? (data.workspaces?.length ?? 0) + (data.orphan?.sessionCount > 0 ? 1 : 0) : null },
           ] }),
           iconButton('刷新环境概览', 'refresh-cw', () => state.reload(), { disabled: state.loading, iconClass: state.loading ? 'dpt-spin' : '' })),
         state.error && feedback(state.error, true),
@@ -4007,30 +4195,57 @@ window.__ModuleLoader__.load({
         data && (view === 'presets' ? h(PresetRows, { data, sessionList }) : h(WorkspaceRows, { data, sessionList, openSessions })))
     }
 
+    // Keep hidden pages out of host-store updates. On return they receive the latest props in one render.
+    const TabPanel = React.memo(function TabPanel({ active, children }) {
+      return h('div', { className: 'dpt-tab-panel', hidden: !active }, children)
+    }, (previous, next) => !previous.active && !next.active)
+
     function PowerTools({ useSessions, useWorkspaces, navigation, refresh, t, embedded = false }) {
-      const [tab, select] = useState('overview')
-      const [sessionFocus, setSessionFocus] = useState('all')
+      const [tab, setTab] = useState('overview')
+      const [visited, setVisited] = useState(() => new Set(['overview']))
+      const [reportRevision, setReportRevision] = useState(0)
+      const [workspaceRequest, setWorkspaceRequest] = useState(null)
+      const rootRef = useRef(null)
+      const tabScroll = useRef(new Map())
+      const select = id => {
+        if (id === tab) return
+        const container = embedded ? scrollContainerFor(rootRef.current) : rootRef.current
+        if (container) tabScroll.current.set(tab, container.scrollTop)
+        setVisited(previous => previous.has(id) ? previous : new Set(previous).add(id))
+        setTab(id)
+      }
+      useLayoutEffect(() => {
+        const saved = tabScroll.current.get(tab)
+        // The host owns scrolling around the embedded toolbox. Keep its position on first visit.
+        if (embedded && saved === undefined) return
+        const container = embedded ? scrollContainerFor(rootRef.current) : rootRef.current
+        if (container) container.scrollTop = saved ?? 0
+      }, [embedded, tab])
       const sessionList = useSessions(identity)
       const workspaceList = useWorkspaces(identity)
       const host = useHostStatus()
       const toast = useToast()
-      const environmentState = useEnvironmentOverview(tab === 'environment')
+      const panel = (id, component, props) => visited.has(id) && h(TabPanel, {
+        key: id, active: tab === id,
+      }, h(component, { ...props, active: tab === id }))
       const controls = h('div', { className: 'dpt-controls' },
         h('nav', { className: 'dpt-nav', 'aria-label': '工具箱功能' },
           [['overview', '概览', 'layout-grid'], ['sessions', '会话', 'message-square'], ['environment', '环境', 'folder'], ['mcp', 'MCP', 'plug'], ['skills', 'Skill', 'wand-sparkles'], ['tasks', '任务与调度', 'clock']].map(([id, label, icon]) =>
             button(label, () => select(id), { key: id, icon, className: 'dpt-tab', 'aria-pressed': tab === id }))),
-        tab === 'sessions' ? h(SessionPanel, { sessionList, workspaceList, navigation, refresh, host, toast, t, initialWorkspace: sessionFocus })
-          : tab === 'overview' ? h(OverviewPanel, { sessionList, navigation })
-            : tab === 'environment' ? h(EnvironmentPanel, { state: environmentState, sessionList,
-              openSessions: value => { setSessionFocus(value); select('sessions') },
-            })
-              : tab === 'mcp' ? h(McpPanel, { host, toast })
-                : tab === 'skills' ? h(SkillsPanel, { sessionList, workspaceList, navigation, host, toast, t })
-                  : h(TasksPanel, { sessionList, navigation, host, toast }),
+        panel('overview', OverviewPanel, { sessionList, navigation, dataVersion: reportRevision }),
+        panel('sessions', SessionPanel, { sessionList, workspaceList, navigation, refresh, host, toast, t, workspaceRequest,
+          onDataChanged: () => setReportRevision(value => value + 1),
+        }),
+        panel('environment', EnvironmentPanel, { dataVersion: reportRevision, sessionList,
+          openSessions: (id, view) => { setWorkspaceRequest({ id, view }); select('sessions') },
+        }),
+        panel('mcp', McpPanel, { host, toast }),
+        panel('skills', SkillsPanel, { sessionList, workspaceList, navigation, host, toast, t }),
+        panel('tasks', TasksPanel, { sessionList, navigation, host, toast }),
         toast.node)
       const stylesheet = h('style', null, css)
-      if (embedded) return h('div', { className: 'dpt dpt-inline' }, stylesheet, controls)
-      return h('main', { className: 'dpt dpt-page' }, stylesheet, h('div', { className: 'dpt-page-inner' },
+      if (embedded) return h('div', { ref: rootRef, className: 'dpt dpt-inline' }, stylesheet, controls)
+      return h('main', { ref: rootRef, className: 'dpt dpt-page' }, stylesheet, h('div', { className: 'dpt-page-inner' },
         h('header', { className: 'dpt-page-head' },
           h('div', { className: 'dpt-page-icon' }, h(PowerToolsIcon, { size: 18 })), h('h1', null, '工具箱')),
         controls))
@@ -4135,7 +4350,7 @@ window.__ModuleLoader__.load({
             type: 'button', className: actionClass, 'aria-label': '取消增强', title: '取消增强',
             'aria-busy': true, onMouseDown: keepFocus,
             onClick: () => { pending.current?.abort(); pending.current = null; setRequesting(false) },
-          }, h(Icon, { name: 'loader', size: 16, className: 'dpt-spin' }))
+          }, h(Icon, { name: 'loader', size: 16, className: 'dpt-spin dpt-enhance-spinner' }))
           : h('button', {
             type: 'button', className: actionClass, 'aria-label': '增强',
             title: '使用当前主对话模型结合近期上下文改写草稿', disabled: !allowed,

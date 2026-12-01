@@ -589,8 +589,48 @@ window.__ModuleLoader__.load({
 .dpt-data-facts > div, .dpt-data-section { display: grid; gap: 3px; min-width: 0; }
 .dpt-data-facts dt { color: var(--dpt-muted); font-size: 12px; line-height: 18px; }
 .dpt-data-facts dd { margin: 0; font-size: 13px; font-weight: 500; line-height: 20px; overflow-wrap: anywhere; }
-.dpt-data-overview { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; padding: 12px 16px; }
-.dpt-data-overview dd { font-size: 17px; line-height: 24px; }
+.dpt-data-overview { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dpt-data-overview > div { align-content: start; gap: 5px; padding: 12px 14px; background: var(--dpt-entry); border: 1px solid var(--dpt-line); border-radius: 9px; }
+.dpt-data-overview dd { font-size: clamp(19px, 3cqi, 25px); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.dpt-overview-charts { display: grid; gap: 12px; min-width: 0; }
+.dpt-overview-charts > section { min-width: 0; }
+@container (min-width: 720px) {
+  .dpt-overview-charts { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .dpt-overview-charts > section { display: flex; flex-direction: column; }
+  .dpt-overview-charts .dpt-heading { align-items: center; min-height: 32px; }
+  .dpt-overview-charts .dpt-section-body, .dpt-overview-charts .dpt-section-body > .dpt-card { flex: 1; }
+}
+.dpt-share-card { container-type: inline-size; display: grid; align-content: center; padding: 16px; }
+.dpt-share-layout { display: grid; grid-template-columns: minmax(90px, .7fr) minmax(0, 1fr); align-items: center; gap: 16px; }
+.dpt-workspace-ring { position: relative; display: grid; place-content: center; justify-self: center; width: min(100%, 136px); aspect-ratio: 1; border-radius: 50%; text-align: center; }
+.dpt-workspace-ring::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--dpt-shares); mask: radial-gradient(circle closest-side, transparent 74%, black 76% 98%, transparent 100%); }
+.dpt-workspace-ring > span { position: relative; }
+.dpt-share-total { font-size: clamp(16px, 6cqi, 24px); line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dpt-share-legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.dpt-share-legend li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: baseline; gap: 1px 7px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.dpt-share-dot { align-self: center; width: 8px; height: 8px; border-radius: 2px; }
+.dpt-share-amount { grid-column: 2 / -1; }
+@container (max-width: 280px) { .dpt-share-layout { grid-template-columns: 1fr; } .dpt-workspace-ring { width: 100px; } }
+.dpt-session-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 10px; min-width: 0; }
+.dpt-session-chart { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 12px; padding: 14px; }
+.dpt-session-chart h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.dpt-session-chart .dpt-share-layout { flex: 1; grid-template-columns: minmax(74px, .65fr) minmax(0, 1fr); gap: 12px; }
+.dpt-session-chart .dpt-workspace-ring { max-width: 116px; }
+.dpt-session-chart .dpt-share-total { font-size: clamp(13px, 4.4cqi, 21px); }
+.dpt-session-chart .dpt-share-legend { gap: 6px; }
+.dpt-session-chart .dpt-share-note { font-size: 11px; line-height: 1.45; }
+@container (min-width: 350px) {
+  .dpt-session-chart .dpt-share-layout { grid-template-columns: minmax(82px, .36fr) minmax(0, 1fr); }
+  .dpt-session-chart .dpt-share-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .dpt-session-chart .dpt-share-legend li { grid-template-columns: 7px minmax(0, 1fr) auto; gap: 2px 5px; }
+  .dpt-session-chart .dpt-share-legend .dpt-ellipsis { grid-column: 2 / -1; }
+  .dpt-session-chart .dpt-share-legend strong { grid-column: 3; grid-row: 2; font-size: 11px; }
+  .dpt-session-chart .dpt-share-amount { grid-column: 1 / 3; grid-row: 2; font-size: 11px; }
+}
+@container (max-width: 245px) { .dpt-session-chart .dpt-share-layout { grid-template-columns: 1fr; } }
+.dpt-rank-value { display: grid; justify-items: end; gap: 3px; }
+.dpt-rank-track { display: block; width: 64px; height: 4px; border-radius: 3px; background: var(--dpt-module); overflow: hidden; }
+.dpt-rank-track > span { display: block; height: 100%; background: var(--dpt-accent); border-radius: inherit; }
 .dpt-trend { margin: 0; display: grid; gap: 10px; padding: 12px 16px; }
 .dpt-trend-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
 .dpt-trend-unit, .dpt-trend-axis, .dpt-trend-dates { color: var(--dpt-muted); font-size: 11px; line-height: 16px; }
@@ -616,7 +656,32 @@ window.__ModuleLoader__.load({
 .dpt-trend-dates { grid-column: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 4px; padding-block-start: 6px; }
 .dpt-trend-reading { padding-block-start: 8px; border-top: .5px solid var(--dpt-line); }
 .dpt-trend-reading strong { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.dpt-overview-detail-tools { padding-block-start: 4px; }
+.dpt-overview-breakdown { display: grid; min-width: 0; gap: 10px; }
+.dpt-overview-detail-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.dpt-breakdown-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.dpt-breakdown-body { min-width: 0; display: grid; gap: 8px; }
+.dpt-compare-list { --dpt-compare-columns: minmax(98px, 1fr) minmax(0, 1.5fr) 96px 12px; }
+.dpt-compare-header, .dpt .dpt-compare-button { display: grid; grid-template-columns: var(--dpt-compare-columns); gap: 12px; align-items: center; padding: 8px 14px; }
+.dpt-compare-header { color: var(--dpt-muted); font-size: 11px; background: var(--dpt-module); }
+.dpt-compare-header > :nth-child(2) { grid-column: 2 / 4; text-align: end; }
+.dpt .dpt-compare-items { list-style: none; margin: 0; padding: 0; }
+.dpt-compare-row { border-top: .5px solid var(--dpt-line); }
+.dpt .dpt-compare-button { width: 100%; border: 0; border-radius: 0; color: inherit; background: transparent; text-align: start; font: inherit; cursor: pointer; }
+.dpt-compare-button:is(:hover, [aria-expanded='true']) { background: var(--dsw-alias-interactive-bg-hover); }
+.dpt .dpt-compare-button:focus-visible { outline-offset: -2px; }
+.dpt-compare-label { min-width: 0; display: grid; gap: 2px; }
+.dpt-compare-label > strong, .dpt-compare-value { font-size: 13px; font-weight: 500; }
+.dpt-compare-label small { font-size: 11px; color: var(--dpt-muted); }
+.dpt-compare-track { height: 6px; border-radius: 4px; overflow: hidden; background: var(--dpt-module); }
+.dpt-compare-track > span { display: block; height: 100%; border-radius: inherit; background: var(--dpt-accent); }
+.dpt-compare-value { grid-column: 3; text-align: end; font-variant-numeric: tabular-nums; }
+.dpt-compare-arrow { display: flex; color: var(--dpt-muted); }
+.dpt-compare-button[aria-expanded='true'] .dpt-compare-arrow { transform: rotate(90deg); }
+.dpt-compare-footer { padding: 5px 12px; border-top: .5px solid var(--dpt-line); text-align: center; }
+@container (max-width: 440px) {
+  .dpt-compare-list { --dpt-compare-columns: minmax(0, 1.3fr) minmax(0, 1fr) 82px 12px; }
+  .dpt-compare-header, .dpt .dpt-compare-button { gap: 7px; padding-inline: 10px; }
+}
 @container (max-width: 400px) {
   .dpt-trend { padding-inline: 12px; }
   .dpt-trend-axis, .dpt-trend-plot { block-size: 108px; }
@@ -650,6 +715,12 @@ window.__ModuleLoader__.load({
   .dpt-calendar-event { display: none; }
 }
 
+.dpt-tool-counts { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.dpt-tool-counts :is(th, td) { text-align: end; padding: 5px 4px; border-bottom: .5px solid var(--dpt-line); }
+.dpt-tool-counts th { font-weight: 500; }
+.dpt-tool-counts thead { color: var(--dpt-muted); }
+.dpt-tool-counts th:first-child { width: 50%; text-align: start; overflow-wrap: anywhere; }
+.dpt-tool-counts td[data-error] { color: var(--dpt-danger); font-weight: 600; }
 .dpt-data-list { list-style: none; margin: 0; padding: 0; min-width: 0; }
 .dpt-data-list > li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 14px; padding-block: 5px; min-width: 0; }
 .dpt-data-list > li + li { border-top: .5px solid var(--dpt-line); }
@@ -1479,17 +1550,20 @@ window.__ModuleLoader__.load({
           state.loading && empty('正在读取执行时间线…'),
           !state.loading && !state.error && h(React.Fragment, null,
             h('div', { className: 'dpt-toolbar dpt-detail-toolbar' },
-              hasLineage ? h(Segmented, { label: '时间线视图', value: view, onChange: setView, items: [
-                { value: 'events', label: '事件', count: state.events.length }, { value: 'lineage', label: '关联会话', count: ancestors.length + descendants.length },
-              ] }) : muted(`${state.events.length} 条事件`),
+              h(Segmented, { label: '时间线视图', value: view, onChange: setView, items: [
+                { value: 'events', label: '事件', count: state.events.length }, { value: 'stats', label: '会话统计' },
+                ...(hasLineage ? [{ value: 'lineage', label: '关联会话', count: ancestors.length + descendants.length }] : []),
+              ] }),
               view === 'events' && h('div', { className: 'dpt-toolbar-right' }, pick('事件类型', category, value => { setCategory(value); setLimit(30) }, [
                 option('all', '全部事件'), option('messages', '消息'), option('tools', '工具'), option('execution', '执行过程'),
               ]))),
             view === 'events' && h(React.Fragment, null,
               state.truncated && muted('当前仅显示最近 5,000 条事件。'),
               state.inheritedEventCount > 0 && muted('标记为继承的事件提供分支上下文，统计时排除。'),
+              category === 'tools' && h(SessionToolBreakdown, { session: state }),
               limit < events.length && h('div', { className: 'dpt-actions' }, button('加载更早的事件', () => setLimit(count => count + 30), { className: 'dpt-row-btn' })),
               visible.length ? h('ul', { className: 'dpt-card', 'aria-label': '执行事件' }, visible) : empty('没有符合条件的事件。')),
+            view === 'stats' && h(React.Fragment, null, h(SessionCharts, { session: state }), h(SessionToolBreakdown, { session: state })),
             view === 'lineage' && h(React.Fragment, null,
               state.lineage?.complete === false && muted('部分上游会话已不可用。'),
               state.lineage?.truncated && muted('当前仅显示前 128 条下游会话。'),
@@ -1591,6 +1665,121 @@ window.__ModuleLoader__.load({
         ].filter(Boolean).join(' · '))))
     }
 
+    function WorkspaceUsageChart({ workspaces }) {
+      const sorted = workspaces.filter(item => Number.isFinite(item.totalTokens) && item.totalTokens > 0)
+        .sort((a, b) => b.totalTokens - a.totalTokens || a.key.localeCompare(b.key))
+      const total = sorted.reduce((sum, item) => sum + item.totalTokens, 0)
+      if (!total) return h(PanelSection, { title: '工作区 Token 分布' }, empty('没有可绘制的 Token 用量。'))
+      const segments = sorted.slice(0, 4).map((item, index) => ({
+        label: item.key === 'unknown' ? '未分组' : workspaceTitle({ title: item.label ?? item.key }),
+        value: item.totalTokens, color: workspaceBadgeColors[index],
+      }))
+      if (sorted.length > segments.length) segments.push({ label: '其他', color: 'var(--dpt-muted)',
+        value: sorted.slice(segments.length).reduce((sum, item) => sum + item.totalTokens, 0) })
+      return h(PanelSection, { title: '工作区 Token 分布' }, h('div', { className: 'dpt-card dpt-share-card' },
+        h(ShareChart, { segments, total, label: '工作区 Token 占比', center: formatTokens(total), unit: 'Token',
+          format: value => `${formatTokens(value)} Token`, exact: value => `${analysisNumber(value)} Token` })))
+    }
+
+    function ShareChart({ segments, total, label, center, unit, format, exact }) {
+      let cumulative = 0
+      const stops = segments.map(({ value, color }) => {
+        const start = cumulative / total * 100
+        cumulative += value
+        return `${color} ${start}% ${cumulative / total * 100}%`
+      })
+      const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
+      return h('div', { className: 'dpt-share-layout' },
+        h('div', { className: 'dpt-workspace-ring', role: 'img', 'aria-label': `${unit} ${center}`, style: { '--dpt-shares': `conic-gradient(${stops.join(', ')})` } },
+          h('span', { className: 'dpt-share-total' }, center), h('span', { className: 'dpt-muted' }, unit)),
+        h('ul', { className: 'dpt-share-legend', 'aria-label': label }, segments.map(({ label, value, color }, index) =>
+          h('li', { key: index }, h('span', { className: 'dpt-share-dot', style: { background: color }, 'aria-hidden': true }),
+            h('span', { className: 'dpt-ellipsis', title: label }, label), h('strong', null, value > 0 && value / total < 0.001 ? '<0.1%' : percent.format(value / total)),
+            h('span', { className: 'dpt-muted dpt-share-amount', title: exact?.(value) }, format(value))))))
+    }
+
+    function rankValue(label, value, maximum) {
+      return h('span', { className: 'dpt-rank-value' }, label,
+        h('span', { className: 'dpt-rank-track', 'aria-hidden': true }, h('span', { style: { width: `${maximum > 0 ? value / maximum * 100 : 0}%` } })))
+    }
+
+    const groupDimensions = { Date: '日期', Workspace: '工作区', Provider: 'Provider', Model: '模型' }
+    const groupPreviewSize = 6
+
+    function GroupComparisonRow({ item, dimension, maximum, expanded, onToggle }) {
+      const id = React.useId()
+      const name = item.key === 'unknown' ? '未知' : dimension === 'Workspace' ? workspaceTitle({ title: item.label ?? item.key }) : item.label ?? item.key
+      const recorded = Number.isFinite(item.totalTokens)
+      return h('li', { className: 'dpt-compare-row' },
+        h('button', { type: 'button', className: 'dpt-compare-button', 'aria-label': name, 'aria-expanded': expanded,
+          'aria-controls': id, 'aria-describedby': `${id}-count ${id}-value`, onClick: onToggle },
+          h('span', { className: 'dpt-compare-label' }, h('strong', { className: 'dpt-ellipsis', title: name, dir: 'auto' }, name),
+            h('small', { id: `${id}-count` }, `${analysisNumber(item.sessions)} 个会话 · ${analysisNumber(item.turns)} 轮`)),
+          recorded && h('span', { className: 'dpt-compare-track', 'aria-hidden': true }, h('span', { style: { width: `${maximum > 0 ? item.totalTokens / maximum * 100 : 0}%` } })),
+          h('span', { id: `${id}-value`, className: 'dpt-compare-value', title: recorded ? `${analysisNumber(item.totalTokens)} Token` : '未记录 Token 用量' },
+            recorded ? `${formatTokens(item.totalTokens)} Token` : '—'),
+          h('span', { className: 'dpt-compare-arrow', 'aria-hidden': true }, h(IconChevronRightOutlineRegular, { size: 12 }))),
+        h('div', { id, hidden: !expanded, className: 'dpt-drawer' }, expanded && h(AnalysisDetails, { total: item })))
+    }
+
+    const chartColors = [...workspaceBadgeColors, 'var(--dsw-static-pink-600, var(--dpt-danger))', 'var(--dpt-muted)']
+    const tokenCategories = [
+      ['uncachedInput', '未缓存输入'], ['cacheRead', '缓存读取'], ['cacheWrite', '缓存写入'], ['unspecifiedInput', '未细分输入'],
+      ['reasoningOutput', '推理输出'], ['otherOutput', '其他输出'], ['unspecifiedOutput', '未细分输出'], ['unattributed', '未归类用量'],
+    ]
+    function chartSegments(values, categories) {
+      return categories.map(([key, label], index) => ({ label, value: values?.[key], color: chartColors[index] })).filter(item => item.value > 0)
+    }
+
+    function compactDuration(ms) {
+      if (ms < 1000) return `${Math.round(ms)}ms`
+      if (ms < 60_000) return `${tokenNumberFormat.format(ms / 1000)}s`
+      const seconds = Math.floor(ms / 1000)
+      const minutes = Math.floor(seconds / 60)
+      return minutes < 60 ? `${minutes}m${seconds % 60}s` : `${Math.floor(minutes / 60)}h${minutes % 60}m`
+    }
+
+    function SessionCharts({ session, aggregate = false, routeFiltered = false }) {
+      const tokens = session.tokenBreakdown
+      const timing = session.timingBreakdown
+      const phases = timing?.modelPhases
+      const detailed = phases && (phases.reasoningMs > 0 || phases.textMs > 0 || phases.toolArgsMs > 0)
+      const timeValues = { ...timing, ...phases, modelOtherMs: phases?.otherMs, otherMs: timing?.otherMs }
+      const timeCategories = [
+        ['toolMs', '工具调用至返回'], [detailed ? 'modelOtherMs' : 'modelMs', detailed ? '模型阶段其余时间' : '模型响应阶段'],
+        ['reasoningMs', '推理内容接收'], ['textMs', '回复内容接收'], ['toolArgsMs', '工具参数接收'], ['otherMs', '其余轮次时间'],
+      ]
+      function card(title, content, note) {
+        return h('section', { className: 'dpt-card dpt-share-card dpt-session-chart', 'aria-label': title },
+          h('h4', null, title), content, note && muted(note, { className: 'dpt-muted dpt-share-note' }))
+      }
+      const tokenNotes = [routeFiltered && '仅统计匹配的模型请求。', tokens?.missingTotal > 0 && `${tokens.missingTotal} 次请求缺少可核对的总量。`,
+        tokens?.conflicting > 0 && `${tokens.conflicting} 条记录的用量字段不一致。`].filter(Boolean).join('')
+      const timeNote = `${aggregate ? '各会话已计时轮次累计' : '已计时轮次合计'}，并行区间只计一次。`
+      return h('div', { className: 'dpt-session-charts' },
+        card('Token 统计', tokens?.totalTokens > 0 ? h(ShareChart, { segments: chartSegments(tokens.buckets, tokenCategories), total: tokens.totalTokens,
+          label: 'Token 构成', center: formatTokens(tokens.totalTokens), unit: '已知总量', format: value => `${formatTokens(value)} Token`, exact: value => `${analysisNumber(value)} Token` })
+          : muted(tokens?.totalTokens === 0 ? '已记录用量为 0 Token。' : '缺少可核对的 Token 总量。'), tokenNotes),
+        card('耗时统计', timing?.totalMs > 0 ? h(ShareChart, { segments: chartSegments(timeValues, timeCategories), total: timing.totalMs,
+          label: '轮次耗时构成', center: compactDuration(timing.totalMs), unit: '轮次耗时', format: analysisDuration, exact: value => `${analysisNumber(value)} 毫秒` })
+          : muted('没有完整的轮次计时记录。'), timing?.totalMs > 0 && timeNote))
+    }
+
+    function SessionToolBreakdown({ session }) {
+      const tools = session.toolRanking
+      return h('div', { className: 'dpt-drawer-split dpt-data-section' },
+        h('h4', { className: 'dpt-label' }, '本会话工具调用'),
+        session.partial && muted('统计范围为本会话最早的 5,000 条自身事件。'),
+        !Array.isArray(tools) ? muted('当前报告未提供逐工具明细。')
+          : !tools.length ? muted('本会话没有工具调用记录。')
+          : h('table', { className: 'dpt-tool-counts', 'aria-label': '本会话工具调用' },
+            h('thead', null, h('tr', null, ['工具', '调用', '成功', '错误'].map(label => h('th', { key: label, scope: 'col' }, label)))),
+            h('tbody', null, tools.map(tool => h('tr', { key: tool.name },
+              h('th', { scope: 'row', dir: 'auto' }, tool.name === 'unknown' ? '未知工具' : tool.name),
+              h('td', null, analysisNumber(tool.calls)), h('td', null, analysisNumber(tool.successes)),
+              h('td', { 'data-error': tool.errors > 0 || undefined }, analysisNumber(tool.errors)))))))
+    }
+
     function OverviewPanel({ sessionList, navigation, dataVersion }) {
       const [state, setState] = useState({ loading: true })
       const [selected, setSelected] = useState(null)
@@ -1601,7 +1790,10 @@ window.__ModuleLoader__.load({
       const [revision, setRevision] = useState(0)
       const [trendMetric, setTrendMetric] = useState('sessions')
       const [rankBy, setRankBy] = useState('tokens')
+      const [allSessions, setAllSessions] = useState(false)
       const [groupBy, setGroupBy] = useState('Date')
+      const [groupSort, setGroupSort] = useState('tokens')
+      const [allGroups, setAllGroups] = useState(false)
       const groups = useDisclosure()
       const ranks = useDisclosure()
       const overview = useDisclosure()
@@ -1627,13 +1819,38 @@ window.__ModuleLoader__.load({
         option('', label), ...(choices ?? []).map(item => option(item.key, item.key === 'unknown' ? '未知' : key === 'workspaceId' ? workspaceTitle({ title: item.label }) : item.label)),
       ])
       const total = state.totals ?? {}
-      const rankedValue = item => rankBy === 'errors' ? item.toolErrors + item.turnErrors
-        : rankBy === 'duration' ? item.elapsedMs ?? -1 : item.usage.totalTokens ?? -1
+      function rankedValue(item) {
+        switch (rankBy) {
+          case 'toolCalls': return item.toolCalls ?? -1
+          case 'duration': return item.elapsedMs ?? -1
+          case 'errors': return item.toolErrors + item.turnErrors
+          default: return item.usage.totalTokens ?? -1
+        }
+      }
+      function rankedLabel(value) {
+        switch (rankBy) {
+          case 'toolCalls': return `${analysisNumber(value)} 次调用`
+          case 'duration': return analysisDuration(value)
+          case 'errors': return analysisNumber(value)
+          default: return `${formatTokens(value)} Token`
+        }
+      }
       const sessionTitle = item => sessionList.byId?.[item.sessionId]?.displayTitle || sessionList.byId?.[item.sessionId]?.title || item.sessionId
       const ranked = [...(state.sessions ?? [])].filter(item => rankedValue(item) > (rankBy === 'errors' ? 0 : -1))
-        .sort((a, b) => rankedValue(b) - rankedValue(a)).slice(0, 12)
+        .sort((a, b) => rankedValue(b) - rankedValue(a))
+      const visibleSessions = allSessions ? ranked : ranked.slice(0, 12)
       const items = [...(state[`by${groupBy}`] ?? [])]
-      if (groupBy === 'Date') items.sort((a, b) => a.key === 'unknown' ? 1 : b.key === 'unknown' ? -1 : b.key.localeCompare(a.key))
+      const recentDates = groupBy === 'Date' && groupSort === 'date'
+      items.sort((a, b) => {
+        if (!recentDates) {
+          const difference = (b.totalTokens ?? -1) - (a.totalTokens ?? -1)
+          if (difference) return difference
+        }
+        if (groupBy !== 'Date') return (a.label ?? a.key).localeCompare(b.label ?? b.key)
+        return Number(a.key === 'unknown') - Number(b.key === 'unknown') || b.key.localeCompare(a.key)
+      })
+      const maxGroupTokens = items.reduce((maximum, item) => Math.max(maximum, item.totalTokens ?? 0), 0)
+      const visibleGroups = allGroups ? items : items.slice(0, groupPreviewSize)
       const filtersApplied = ['date', 'provider', 'model'].filter(key => filters[key]).length
       const routeFiltered = Boolean(state.filters?.provider || state.filters?.model)
       const scope = [
@@ -1658,51 +1875,62 @@ window.__ModuleLoader__.load({
         hasResult && h(React.Fragment, null,
           h(PanelSection, { title: '会话统计', summary: scope.join(' · ') },
             routeFiltered && muted('Token 统计符合筛选的模型请求，其余指标按匹配会话统计。'),
-            h('div', { className: 'dpt-card' },
-              h(DataFacts, { className: 'dpt-data-overview', items: [
-                ['会话数', analysisNumber(state.sessionCount)], ['Token 总量', formatTokens(total.totalTokens)],
-                ['平均轮次耗时', analysisDuration(total.averageTurnMs)], ['工具错误', analysisNumber(total.toolErrors)],
+            h(DataFacts, { className: 'dpt-data-overview', items: [
+              ['会话数', analysisNumber(state.sessionCount)], ['Token 总量', formatTokens(total.totalTokens)],
+              ['平均轮次耗时', analysisDuration(total.averageTurnMs)], ['工具错误', analysisNumber(total.toolErrors)],
+            ] }),
+            h('ul', { className: 'dpt-card dpt-data-overview-details' },
+              h(DisclosureRow, { title: '统计明细', ...overview('details') }, h(SessionCharts, { session: state, aggregate: true, routeFiltered }), h(AnalysisDetails, { total }),
+                muted('按会话首条可见事件的日期归组。Token 取已记录的模型请求，平均耗时按有计时的轮次加权，工具错误计入匹配会话。')))),
+          h('div', { className: 'dpt-overview-charts' },
+            h(OverviewTrend, { trend: state.trend, metric: trendMetric, setMetric: setTrendMetric, routeFiltered }),
+            h(WorkspaceUsageChart, { workspaces: state.byWorkspace ?? [] })),
+          h('div', { className: 'dpt-overview-breakdown' },
+            h('div', { className: 'dpt-overview-detail-tools' },
+              h(Segmented, { label: '概览明细', value: view, onChange: setView, items: [
+                { value: 'groups', label: '分组明细' }, { value: 'sessions', label: '会话排行' }, { value: 'tools', label: '工具排行' },
               ] }),
-              h('ul', { className: 'dpt-data-overview-details' },
-                h(DisclosureRow, { title: '统计明细', ...overview('details') }, h(AnalysisDetails, { total }),
-                  muted('按会话首条可见事件的日期归组。Token 取已记录的模型请求，平均耗时按有计时的轮次加权，工具错误计入匹配会话。'))))),
-          h(OverviewTrend, { trend: state.trend, metric: trendMetric, setMetric: setTrendMetric, routeFiltered }),
-          h('div', { className: 'dpt-overview-detail-tools' },
-            h(Segmented, { label: '概览明细', value: view, onChange: setView, items: [
-              { value: 'groups', label: '分组明细' }, { value: 'sessions', label: '会话排行' }, { value: 'tools', label: '工具排行' },
-            ] })),
-          view === 'groups' && h(PanelSection, { title: '分组明细',
-            headingActions: h('div', { className: 'dpt-toolbar-right dpt-dashboard-filters' }, pick('统计分组', groupBy, setGroupBy, [
-              option('Date', '按日期'), option('Workspace', '按工作区'), option('Provider', '按 Provider'), option('Model', '按模型'),
-            ])) },
-          (groupBy === 'Provider' || groupBy === 'Model') && muted('Token 按模型请求归属。轮次、时长与工具调用按会话统计，跨模型会话可出现在多个分组。'),
-          items.length ? h('ul', { className: 'dpt-card' }, items.map(item => h(DisclosureRow, {
-            key: item.key, title: item.key === 'unknown' ? '未知' : groupBy === 'Workspace' ? workspaceTitle({ title: item.label ?? item.key }) : item.label ?? item.key,
-            detail: `${analysisNumber(item.sessions)} 个会话 · ${analysisNumber(item.turns)} 轮`,
-            trailing: item.totalTokens == null ? '—' : `${formatTokens(item.totalTokens)} Token`, ...groups(`${groupBy}:${item.key}`),
-          }, h(AnalysisDetails, { total: item })))) : empty('没有符合条件的会话。')),
-          view === 'sessions' && h(PanelSection, { title: '会话排行',
-            headingActions: h('div', { className: 'dpt-toolbar-right dpt-dashboard-filters' }, pick('排行指标', rankBy, setRankBy, [
-              option('tokens', 'Token 总量'), option('duration', '会话跨度'), option('errors', '工具错误与异常轮次'),
-            ])) },
-          routeFiltered && muted(rankBy === 'tokens' ? '按符合筛选的请求用量排列会话。' : '按匹配会话的完整记录排行。'),
-          ranked.length ? h('ul', { className: 'dpt-card' }, ranked.map(item => h(DisclosureRow, {
-            key: item.sessionId, title: sessionTitle(item),
-            detail: [workspaceTitle({ title: item.workspace }), !routeFiltered && item.model !== 'unknown' && item.model, `${item.turns} 轮`].filter(Boolean).join(' · '),
-            trailing: rankBy === 'duration' ? analysisDuration(item.elapsedMs)
-              : rankBy === 'tokens' ? `${formatTokens(item.usage.totalTokens)} Token` : analysisNumber(rankedValue(item)),
-            alwaysActions: button('执行时间线', () => setSelected(item), { className: 'dpt-row-btn', icon: 'clock' }), ...ranks(item.sessionId),
-          },
-          h(DataFacts, { items: [['会话跨度', analysisDuration(item.elapsedMs)], ['Token 总量', formatTokens(item.usage.totalTokens)], ['输入 Token', formatTokens(item.usage.inputTokens)],
-            ['输出 Token', formatTokens(item.usage.outputTokens)], ['工具错误', analysisNumber(item.toolErrors)],
-            ['异常轮次', analysisNumber(item.turnErrors)]] })))) : empty('当前指标没有可排行的记录。')),
-          view === 'tools' && h(PanelSection, { title: '工具调用排行', summary: state.toolRanking?.length === 12 ? '按调用量显示前 12 项' : undefined },
-            routeFiltered && muted('包含匹配会话中的全部工具调用。'),
-            state.toolRanking?.length ? h('ul', { className: 'dpt-card' }, state.toolRanking.map(tool => h(DisclosureRow, {
-              key: tool.name, title: tool.name === 'unknown' ? '未知工具' : tool.name,
-              detail: `成功 ${analysisNumber(tool.successes)} · 错误 ${analysisNumber(tool.errors)}`,
-              trailing: `${analysisNumber(tool.calls)} 次调用`, tone: tool.errors > 0 ? 'attention' : 'idle',
-            }))) : empty('没有符合条件的工具调用。'))),
+              view === 'groups' && h('div', { className: 'dpt-breakdown-controls dpt-dashboard-filters' },
+                pick('统计分组', groupBy, value => { setGroupBy(value); setAllGroups(false) },
+                  Object.entries(groupDimensions).map(([key, label]) => option(key, `按${label}`))),
+                groupBy === 'Date' && pick('分组排序', groupSort, setGroupSort, [option('tokens', '用量最高'), option('date', '日期最新')])),
+              view === 'sessions' && h('div', { className: 'dpt-dashboard-filters' }, pick('排行指标', rankBy, setRankBy, [
+                option('tokens', 'Token 总量'), option('toolCalls', '工具调用次数'), option('duration', '会话跨度'), option('errors', '工具错误与异常轮次'),
+              ]))),
+            view === 'groups' && h('section', { className: 'dpt-breakdown-body', 'aria-label': '分组明细' },
+              (groupBy === 'Provider' || groupBy === 'Model') && muted('Token 按模型请求归属。轮次、时长与工具调用按会话统计，跨模型会话可出现在多个分组。'),
+              items.length ? h('div', { className: 'dpt-card dpt-compare-list' },
+                h('div', { className: 'dpt-compare-header', 'aria-hidden': true }, h('span', null, groupDimensions[groupBy]), h('span', null, 'Token 用量')),
+                h('ul', { className: 'dpt-compare-items' }, visibleGroups.map(item => h(GroupComparisonRow, {
+                  key: `${groupBy}:${item.key}`, item, dimension: groupBy, maximum: maxGroupTokens, ...groups(`${groupBy}:${item.key}`),
+                }))),
+                items.length > groupPreviewSize && h('div', { className: 'dpt-compare-footer' },
+                  button(allGroups ? '收起分组' : `查看全部 ${items.length} 组`, () => setAllGroups(!allGroups), { 'aria-expanded': allGroups })))
+                : empty('没有符合条件的会话。')),
+            view === 'sessions' && h('section', { className: 'dpt-breakdown-body', 'aria-label': '会话排行' },
+              routeFiltered && muted(rankBy === 'tokens' ? '按符合筛选的请求用量排列会话。' : '按匹配会话的完整记录排行。'),
+              ranked.length ? h('ul', { className: 'dpt-card' }, visibleSessions.map(item => h(DisclosureRow, {
+                key: item.sessionId, title: sessionTitle(item),
+                detail: [workspaceTitle({ title: item.workspace }), !routeFiltered && item.model !== 'unknown' && item.model,
+                  `${item.turns} 轮`, rankBy !== 'toolCalls' && `${analysisNumber(item.toolCalls)} 次工具调用`].filter(Boolean).join(' · '),
+                trailing: rankValue(rankedLabel(rankedValue(item)), rankedValue(item), rankedValue(ranked[0])),
+                alwaysActions: button('执行时间线', () => setSelected(item), { className: 'dpt-row-btn', icon: 'clock' }), ...ranks(item.sessionId),
+              },
+              h(SessionCharts, { session: item, routeFiltered }),
+              h(DataFacts, { items: [['会话跨度', analysisDuration(item.elapsedMs)],
+                ...(!item.tokenBreakdown?.withTotal || item.tokenBreakdown.missingTotal ? [['已记录输入 Token', formatTokens(item.usage.inputTokens)], ['已记录输出 Token', formatTokens(item.usage.outputTokens)]] : []),
+                ['工具调用', analysisNumber(item.toolCalls)], ['工具错误', analysisNumber(item.toolErrors)],
+                ['异常轮次', analysisNumber(item.turnErrors)]] }), h(SessionToolBreakdown, { session: item })))) : empty('当前指标没有可排行的记录。'),
+              ranked.length > 12 && h('div', { className: 'dpt-compare-footer' }, button(allSessions ? '收起会话' : `查看全部 ${ranked.length} 个会话`,
+                () => setAllSessions(!allSessions), { 'aria-expanded': allSessions }))),
+            view === 'tools' && h('section', { className: 'dpt-breakdown-body', 'aria-label': '工具调用排行' },
+              state.toolRanking?.length === 12 && muted('按调用量显示前 12 项'),
+              routeFiltered && muted('包含匹配会话中的全部工具调用。'),
+              state.toolRanking?.length ? h('ul', { className: 'dpt-card' }, state.toolRanking.map(tool => h(DisclosureRow, {
+                key: tool.name, title: tool.name === 'unknown' ? '未知工具' : tool.name,
+                detail: `成功 ${analysisNumber(tool.successes)} · 错误 ${analysisNumber(tool.errors)}`,
+                trailing: rankValue(`${analysisNumber(tool.calls)} 次调用`, tool.calls, state.toolRanking[0].calls), tone: tool.errors > 0 ? 'attention' : 'idle',
+              }))) : empty('没有符合条件的工具调用。')))),
         selected && h(SessionExecutionTimeline, { sessionId: selected.sessionId, title: sessionTitle(selected), navigation, sessionsById: sessionList.byId, close: () => setSelected(null) }))
     }
 

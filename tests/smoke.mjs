@@ -145,6 +145,9 @@ smoke: try {
     await button('概览', embedded).waitFor()
     assert.equal(await button('概览', embedded).getAttribute('aria-pressed'), 'true')
     await embedded.getByRole('region', { name: '日期趋势' }).waitFor()
+    const emptyDistribution = embedded.getByRole('region', { name: '工作区 Token 分布', exact: true })
+    await emptyDistribution.getByText('没有可绘制的 Token 用量。', { exact: true }).waitFor()
+    assert.equal(await emptyDistribution.locator('.dpt-workspace-ring').count(), 0)
     assert.equal(await embedded.locator('.dpt-version').count(), 0)
     await button('会话', embedded).click()
     await seg('未归档', embedded).waitFor()
@@ -395,9 +398,23 @@ smoke: try {
     const timeRange = activePanel.getByRole('combobox', { name: '时间范围' })
     assert.equal(await timeRange.inputValue(), '30')
     await until(async () => await points.count() === 30, '30-day overview chart')
-    const groups = activePanel.getByRole('region', { name: '分组明细', exact: true })
-    assert.ok(await stats.evaluate(element => element.getBoundingClientRect().top < element.parentElement.querySelector('figure').getBoundingClientRect().top))
-    assert.ok(await trend.evaluate(element => element.getBoundingClientRect().top < element.parentElement.querySelector('.dpt-overview-detail-tools').getBoundingClientRect().top))
+    const breakdown = activePanel.locator('.dpt-overview-breakdown')
+    const detailTools = breakdown.locator('.dpt-overview-detail-tools')
+    const groups = breakdown.getByRole('region', { name: '分组明细', exact: true })
+    const groupRows = groups.locator('.dpt-compare-row')
+    const groupButtons = groupRows.locator('button[aria-expanded]')
+    for (const name of ['分组明细', '会话排行', '工具排行']) await button(name, detailTools).waitFor()
+    assert.equal(await groups.locator('h3').count(), 0)
+    const charts = activePanel.locator('.dpt-overview-charts')
+    const distribution = charts.getByRole('region', { name: '工作区 Token 分布', exact: true })
+    const ring = distribution.locator('.dpt-workspace-ring')
+    await ring.waitFor()
+    const [statsBox, chartsBox, toolsBox] = await Promise.all([
+      stats.boundingBox(), charts.boundingBox(), detailTools.boundingBox(),
+    ])
+    assert.ok(statsBox.y + statsBox.height <= chartsBox.y + 1)
+    assert.ok(chartsBox.y + chartsBox.height <= toolsBox.y + 1)
+    assert.equal(await charts.getByRole('region', { name: '日期趋势' }).count(), 1)
     await screenshot('overview-light')
     const activePoint = trend.locator('.dpt-trend-point[aria-pressed="true"]')
     await activePoint.press('Home')
@@ -424,13 +441,24 @@ smoke: try {
     const compactTotal = `${await formattedNumber(1.25)}m`
     await stats.locator('.dpt-data-overview dd').nth(1).getByText(compactTotal, { exact: true }).waitFor()
     await reading.getByText(`${compactTotal} Token`, { exact: true }).waitFor()
+    const legendItems = distribution.getByRole('listitem')
+    assert.equal(await legendItems.count(), 1)
+    const workspaceLegend = await legendItems.first().innerText()
+    assert.ok(workspaceLegend.includes(compactTotal) && workspaceLegend.includes('100%'), workspaceLegend)
     await trend.locator('.dpt-trend-axis').getByText('1m', { exact: true }).waitFor()
     await trendMetric.selectOption('averageTurnMs')
     await reading.getByText(`${matchingDay.timedTurns} 个计时轮次`, { exact: true }).waitFor()
-    await groups.getByRole('button', { name: session.date, exact: true }).click()
-    await groups.getByText('记录的总量', { exact: true }).waitFor()
-    await groups.getByText(`${compactTotal} Token`, { exact: true }).waitFor()
-    await groups.getByText(`${await formattedNumber(1.5)}k`, { exact: true }).waitFor()
+    const dayRow = groupRows.filter({ has: button(session.date) })
+    const dayButton = button(session.date, dayRow)
+    assert.equal(await dayButton.getAttribute('aria-expanded'), 'false')
+    await dayButton.press('Enter')
+    assert.equal(await dayButton.getAttribute('aria-expanded'), 'true')
+    const totalFact = dayRow.locator('dl > div').filter({ has: page.getByText('记录的总量', { exact: true }) })
+    await totalFact.locator('dd').getByText(compactTotal, { exact: true }).waitFor()
+    await dayRow.locator('dd').getByText(`${await formattedNumber(1.5)}k`, { exact: true }).waitFor()
+    await dayButton.press('Space')
+    assert.equal(await dayButton.getAttribute('aria-expanded'), 'false')
+    await totalFact.waitFor({ state: 'hidden' })
     await trendMetric.selectOption('toolErrors')
     await reading.getByText(`${matchingDay.toolErrors} 次`, { exact: true }).waitFor()
     const filters = mainPanel.getByRole('button', { name: /^筛选(?: \(\d+\))?$/ })
@@ -538,36 +566,171 @@ smoke: try {
     await timeRange.selectOption('7')
     await until(async () => await points.count() === 7, '7-day overview chart')
     await trendMetric.selectOption('sessions')
+    const restoredReport = page.waitForResponse(response => response.url().endsWith('/api/dsh-powertools')
+      && response.request().postDataJSON()?.feature === 'session-analysis'
+      && response.request().postDataJSON()?.action === 'summary')
     await timeRange.selectOption('30')
+    const report = await (await restoredReport).json()
     await until(async () => await points.count() === 30, 'restored 30-day chart')
+    assert.equal(report.totals.totalTokens, 1_251_500)
+    const workspaceGroups = [
+      ['归档', 0], ['设计', 15], ['运维', 3], ['研发', 40], ['产品', 10], ['文档', null], ['测试', 25], ['支持', 7],
+    ].map(([label, percent]) => ({ key: label, label, totalTokens: percent === null ? null : report.totals.totalTokens * percent / 100 }))
+    // Synthetic date groups use the isolated report's actual 30-day window.
+    const dateShares = [15, 3, 0, 40, 10, 25, 7, null]
+    const dateGroups = report.trend.points.slice(-dateShares.length).map(({ key }, index) => ({
+      key, label: key, sessions: index + 1, turns: (index + 1) * 3,
+      totalTokens: dateShares[index] === null ? null : report.totals.totalTokens * dateShares[index] / 100,
+    }))
+    const rankingSessions = Array.from({ length: 14 }, (_, calls) => ({
+      ...session, sessionId: `rank-${calls}`, toolCalls: calls, toolSuccesses: Math.max(0, calls - 1), toolErrors: 0,
+      toolRanking: calls ? [{ name: 'read', calls, successes: calls - 1, errors: 0 }] : [],
+    }))
+    rankingSessions[13].tokenBreakdown = { totalTokens: 100_000, records: 8, withTotal: 8, missingTotal: 0,
+      buckets: { uncachedInput: 18_000, cacheRead: 60_000, reasoningOutput: 8000, otherOutput: 14_000 } }
+    rankingSessions[13].usage = { inputTokens: 18_000, cacheReadTokens: 60_000, outputTokens: 22_000, reasoningTokens: 8000, totalTokens: 100_000 }
+    rankingSessions[13].timingBreakdown = { totalMs: 200_000, toolMs: 50_000, modelMs: 140_000, otherMs: 10_000,
+      modelPhases: { reasoningMs: 30_000, textMs: 20_000, toolArgsMs: 10_000, otherMs: 80_000 } }
+    rankingSessions[13].elapsedMs = 215_000
+    rankingSessions[13].toolErrors = 1
+    rankingSessions[13].toolSuccesses = 11
+    rankingSessions[13].toolRanking = [
+      { name: 'search', calls: 10, successes: 8, errors: 1 },
+      { name: 'read', calls: 3, successes: 3, errors: 0 },
+    ]
+    const distributionMock = await mockDashboardReads({ 'session-analysis/summary': {
+      ...report, byWorkspace: workspaceGroups, byDate: dateGroups, sessions: rankingSessions, sessionCount: rankingSessions.length,
+    } })
+    await button('刷新概览', activePanel).click()
+    await legendItems.filter({ hasText: '研发' }).waitFor()
+    const legend = await legendItems.allInnerTexts()
+    const gradient = await ring.evaluate(node => getComputedStyle(node, '::before').backgroundImage)
+    assert.match(gradient, /conic-gradient\(/)
+    const expectedLegend = [['研发', 500.6, 40], ['测试', 312.88, 25], ['设计', 187.73, 15], ['产品', 125.15, 10], ['其他', 125.15, 10]]
+    assert.equal(legend.length, expectedLegend.length)
+    for (const [index, [label, thousands, percent]] of expectedLegend.entries()) {
+      const item = legend[index]
+      assert.ok(item.includes(label), item)
+      assert.ok(item.includes(`${await formattedNumber(thousands)}k Token`), item)
+      assert.ok(item.includes(`${percent}%`), item)
+    }
+    const groupNames = () => groupButtons.evaluateAll(buttons => buttons.map(node => node.getAttribute('aria-label')))
+    const byTokens = [3, 5, 0, 4, 6, 1, 2, 7].map(index => dateGroups[index].key)
+    const byNewestDate = dateGroups.map(group => group.key).reverse()
+    const groupSort = breakdown.getByRole('combobox', { name: '分组排序', exact: true })
+    const showAll = button('查看全部 8 组', groups)
+    await showAll.waitFor()
+    assert.equal(await groupSort.inputValue(), 'tokens')
+    assert.deepEqual(await groupNames(), byTokens.slice(0, 6))
+    await showAll.click()
+    assert.deepEqual(await groupNames(), byTokens)
+    for (const { key, totalTokens } of dateGroups) {
+      const row = groupRows.filter({ has: button(key) })
+      const track = row.locator('.dpt-compare-track')
+      if (totalTokens === null) {
+        assert.equal(await track.count(), 0)
+        await row.getByText('—', { exact: true }).waitFor()
+      } else {
+        await track.waitFor()
+        const fillRatio = await track.evaluate(node => node.firstElementChild.getBoundingClientRect().width / node.getBoundingClientRect().width)
+        assert.ok(Math.abs(fillRatio - totalTokens / dateGroups[3].totalTokens) < 0.01, `bar for ${key}`)
+        if (totalTokens === 0) await row.getByText('0 Token', { exact: true }).waitFor()
+      }
+    }
+    await button('收起分组', groups).click()
+    assert.deepEqual(await groupNames(), byTokens.slice(0, 6))
+    await groupSort.selectOption('date')
+    assert.deepEqual(await groupNames(), byNewestDate.slice(0, 6))
+    await groupSort.selectOption('tokens')
+    assert.deepEqual(await groupNames(), byTokens.slice(0, 6))
     await mainPanel.evaluate(element => { element.scrollTop = 0 })
+    await screenshot('overview-distribution')
     if (!desktop) {
       const viewport = page.viewportSize()
       await page.setViewportSize({ width: 600, height: viewport.height })
       await page.emulateMedia({ colorScheme: 'dark' })
       await until(() => page.locator('body').evaluate(node => node.hasAttribute('data-ds-dark-theme')), 'overview dark theme')
-      for (const section of [stats, trend]) assert.ok(await section.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+      for (const section of [mainPanel, stats, charts, trend, distribution, breakdown, detailTools, groups, groupRows.first()]) {
+        assert.ok(await section.evaluate(node => node.scrollWidth <= node.clientWidth + 1), `horizontal overflow at 600px in ${section}`)
+      }
       await screenshot('overview-narrow-dark')
       await page.setViewportSize(viewport)
     }
+    if (screenDirectory) {
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await until(() => page.locator('body').evaluate(node => node.hasAttribute('data-ds-dark-theme')), 'dark breakdown screenshot')
+      await page.mouse.move(0, 0)
+      await breakdown.screenshot({ animations: 'disabled', path: path.join(screenDirectory, 'overview-breakdown.png') })
+    }
+    await button('会话排行', detailTools).click()
+    const ranking = breakdown.getByRole('region', { name: '会话排行', exact: true })
+    const rankingMetric = breakdown.getByRole('combobox', { name: '排行指标' })
+    await rankingMetric.selectOption({ label: '工具调用次数' })
+    assert.equal(await rankingMetric.inputValue(), 'toolCalls')
+    const rankedRows = ranking.locator('.dpt-row')
+    const rankedNames = () => rankedRows.locator('.dpt-disclosure').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))
+    const byCalls = rankingSessions.map(item => item.sessionId).reverse()
+    assert.deepEqual(await rankedNames(), byCalls.slice(0, 12))
+    await button('rank-13', ranking).click()
+    const tableIn = row => row.getByRole('table', { name: '本会话工具调用', exact: true })
+    const firstTable = tableIn(rankedRows.first())
+    assert.deepEqual(await firstTable.getByRole('columnheader').allTextContents(), ['工具', '调用', '成功', '错误'])
+    const toolRows = table => table.locator('tbody tr').evaluateAll(rows => rows.map(row => Array.from(row.cells, cell => cell.textContent)))
+    assert.deepEqual(await toolRows(firstTable), [['search', '10', '8', '1'], ['read', '3', '3', '0']])
+    const sessionCharts = rankedRows.first().locator('.dpt-session-charts')
+    const cacheLegend = sessionCharts.getByRole('listitem').filter({ hasText: '缓存读取' })
+    await cacheLegend.getByText('60%', { exact: true }).waitFor()
+    await cacheLegend.getByText('60k Token', { exact: true }).waitFor()
+    await sessionCharts.getByRole('listitem').filter({ hasText: '工具调用至返回' }).getByText('25%', { exact: true }).waitFor()
+    await sessionCharts.getByRole('listitem').filter({ hasText: '推理内容接收' }).getByText('15%', { exact: true }).waitFor()
+    if (screenDirectory) {
+      await sessionCharts.screenshot({ animations: 'disabled', path: path.join(screenDirectory, 'session-charts.png') })
+      await rankedRows.first().screenshot({ animations: 'disabled', path: path.join(screenDirectory, 'session-tool-counts.png') })
+    }
+    if (!desktop) {
+      const viewport = page.viewportSize()
+      await page.setViewportSize({ width: 600, height: viewport.height })
+      const cards = await sessionCharts.locator('section').all()
+      const [left, right] = await Promise.all(cards.map(card => card.boundingBox()))
+      assert.ok(left.y + left.height <= right.y + 1)
+      assert.ok(await sessionCharts.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+      await page.setViewportSize(viewport)
+    }
+    await button('查看全部 14 个会话', ranking).click()
+    assert.deepEqual(await rankedNames(), byCalls)
+    await button('rank-1', ranking).click()
+    assert.deepEqual(await toolRows(tableIn(rankedRows.nth(12))), [['read', '1', '0', '0']])
+    await button('rank-0', ranking).click()
+    await rankedRows.last().getByText('本会话没有工具调用记录。', { exact: true }).waitFor()
+    await button('分组明细', detailTools).click()
+    await distributionMock.evaluate(state => state.restore())
+    await distributionMock.dispose()
+    await button('刷新概览', activePanel).click()
+    await legendItems.filter({ hasText: '100%' }).waitFor()
     await screenshot('overview-dark')
     await statsToggle.click()
     await stats.getByText('输入 Token', { exact: true }).waitFor()
+    await stats.getByRole('region', { name: 'Token 统计', exact: true }).getByRole('img', { name: `已知总量 ${compactTotal}` }).waitFor()
+    await stats.getByRole('region', { name: '耗时统计', exact: true }).getByRole('img').waitFor()
     await statsToggle.click()
-    await activePanel.getByRole('combobox', { name: '统计分组' }).selectOption('Workspace')
-    await groups.locator('.dpt-row .dpt-disclosure').first().waitFor()
-    await seg('会话排行', mainPanel).click()
+    await breakdown.getByRole('combobox', { name: '统计分组' }).selectOption('Workspace')
+    await groupButtons.first().waitFor()
+    await button('会话排行', detailTools).click()
     assert.equal(await groups.count(), 0)
-    const ranking = activePanel.getByRole('region', { name: '会话排行', exact: true })
-    await ranking.getByRole('combobox', { name: '排行指标' }).selectOption('duration')
-    await ranking.locator('.dpt-row .dpt-disclosure').first().waitFor()
+    await rankingMetric.selectOption('duration')
+    assert.equal(await ranking.locator('h3').count(), 0)
+    await rankedRows.first().locator('.dpt-disclosure').waitFor()
+    assert.equal(await rankedRows.filter({ has: page.locator('.dpt-rank-track:visible') }).count(), await rankedRows.count())
     await screenshot('overview-ranking')
     const rankedItem = ranking.locator('.dpt-row').first()
     assert.equal(await rankedItem.locator('.dpt-disclosure').getAttribute('aria-expanded'), 'false')
     await button('执行时间线', rankedItem).click()
     await button('关闭', page.getByRole('dialog', { name: '执行时间线' })).click()
-    await seg('工具排行', mainPanel).click()
+    await button('工具排行', detailTools).click()
     assert.equal(await ranking.count(), 0)
+    const toolRanking = breakdown.getByRole('region', { name: '工具调用排行', exact: true })
+    await toolRanking.waitFor()
+    assert.equal(await toolRanking.locator('h3').count(), 0)
     assert.equal(analytics.value.sessionCount, 1)
     assert.ok(analytics.value.totals.turns > 0)
     const overviewRequestCount = requestCount('session-analysis')
@@ -683,6 +846,15 @@ smoke: try {
     await eventRow.locator('dt').getByText('本地时间', { exact: true }).waitFor()
     assert.ok((await eventRow.locator('dd').allTextContents()).some(value => value.endsWith(` · ${timeZone}`)))
     await screenshot('execution-timeline')
+    await button('会话统计', timeline).click()
+    await timeline.getByRole('region', { name: 'Token 统计' }).getByText('已知总量').waitFor()
+    await timeline.getByRole('region', { name: '耗时统计' }).waitFor()
+    await seg('事件', timeline).click()
+    await timeline.getByRole('combobox', { name: '事件类型' }).selectOption('tools')
+    if (session.toolRanking.length) {
+      const counts = await toolRows(tableIn(timeline))
+      assert.deepEqual(counts, session.toolRanking.map(tool => [tool.name === 'unknown' ? '未知工具' : tool.name, ...[tool.calls, tool.successes, tool.errors].map(String)]))
+    } else await timeline.getByText('本会话没有工具调用记录。', { exact: true }).waitFor()
     await button('关闭', timeline).click()
     await button('任务与调度', mainPanel).click()
     const jobsError = activePanel.getByRole('alert').filter({ hasText: '后台任务读取失败：模拟后台任务读取失败' })

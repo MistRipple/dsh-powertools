@@ -24,12 +24,13 @@ const server = createServer(async (request, response) => {
   if (enhancement && text.includes('模拟失败')) { response.writeHead(400).end('{"error":{"message":"fixture failure"}}'); return }
   if (enhancement && text.includes('模拟慢速')) await new Promise(resolve => setTimeout(resolve, 2000))
   const result = enhancement ? `目标：${text.trim()}\n交付物：待确认。` : '隔离测试会话回复。'
+  const overviewSample = process.env.DSH_SMOKE_DASHBOARDS_ONLY === '1' && !enhancement
   const events = [
-    { type: 'message_start', message: { id: 'msg_powertools', model: body.model, usage: { input_tokens: 10, output_tokens: 0 } } },
+    { type: 'message_start', message: { id: 'msg_powertools', model: body.model, usage: { input_tokens: overviewSample ? 1_250_000 : 10, output_tokens: 0 } } },
     { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
     { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: result } },
     { type: 'content_block_stop', index: 0 },
-    { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 10 } },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: overviewSample ? 1500 : 10 } },
     { type: 'message_stop' },
   ]
   response.writeHead(200, { 'content-type': 'text/event-stream' })

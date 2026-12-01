@@ -1266,6 +1266,19 @@ window.__ModuleLoader__.load({
       return Number.isFinite(value) ? value.toLocaleString() : '—'
     }
 
+    const tokenNumberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, useGrouping: false })
+    const tokenUnits = [[1_000_000_000, 'b'], [1_000_000, 'm'], [1_000, 'k']]
+
+    function formatTokens(value) {
+      if (!Number.isFinite(value)) return '—'
+      const magnitude = Math.abs(value)
+      // Promote values that round to 1000 in the smaller unit.
+      const unit = tokenUnits.find(([divisor]) => magnitude >= divisor || (divisor > 1000 && magnitude >= divisor * 0.999995))
+      if (!unit) return analysisNumber(value)
+      const [divisor, suffix] = unit
+      return `${tokenNumberFormat.format(value / divisor)}${suffix}`
+    }
+
     function analysisDuration(value) {
       if (!Number.isFinite(value)) return '—'
       if (value < 1000) return `${Math.round(value)} 毫秒`
@@ -1290,9 +1303,9 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dpt-data-section' },
           h('h4', { className: 'dpt-label' }, 'Token 用量'),
           h(DataFacts, { items: [
-            ['输入 Token', analysisNumber(total.inputTokens)], ['输出 Token', analysisNumber(total.outputTokens)],
-            ['推理 Token', analysisNumber(total.reasoningTokens)], ['缓存读取', analysisNumber(total.cacheReadTokens)],
-            ['缓存写入', analysisNumber(total.cacheWriteTokens)], ['记录的总量', analysisNumber(total.totalTokens)],
+            ['输入 Token', formatTokens(total.inputTokens)], ['输出 Token', formatTokens(total.outputTokens)],
+            ['推理 Token', formatTokens(total.reasoningTokens)], ['缓存读取', formatTokens(total.cacheReadTokens)],
+            ['缓存写入', formatTokens(total.cacheWriteTokens)], ['记录的总量', formatTokens(total.totalTokens)],
           ] })),
         h('div', { className: 'dpt-drawer-split dpt-data-section' },
           h('h4', { className: 'dpt-label' }, '会话运行'),
@@ -1376,7 +1389,7 @@ window.__ModuleLoader__.load({
           'data-event-type': event.type,
         },
         h(DataFacts, { items: metadata }),
-        event.usage && h(DataFacts, { items: [['输入 Token', analysisNumber(event.usage.inputTokens)], ['输出 Token', analysisNumber(event.usage.outputTokens)], ['推理 Token', analysisNumber(event.usage.reasoningTokens)]] }),
+        event.usage && h(DataFacts, { items: [['输入 Token', formatTokens(event.usage.inputTokens)], ['输出 Token', formatTokens(event.usage.outputTokens)], ['推理 Token', formatTokens(event.usage.reasoningTokens)]] }),
         !detail && muted('正在读取事件详情…', { role: 'status' }),
         detail?.error && feedback(detail.error, true),
         detail?.target?.message?.blocks?.map((block, index) => h('div', { key: index, className: 'dpt-data-section' },
@@ -1461,6 +1474,7 @@ window.__ModuleLoader__.load({
       const granularity = { day: '按日', month: '按月', year: '按年' }[trend?.granularity]
       const dated = points.some(point => point.sessions > 0)
       const delay = metric === 'averageTurnMs'
+      const tokens = metric === 'totalTokens'
       const largest = Math.max(0, ...points.map(point => point[metric] ?? 0))
       const scale = delay && largest >= 1000 ? 1000 : 1
       const unit = scale === 1000 ? '秒' : trendMetrics[metric].unit
@@ -1468,7 +1482,11 @@ window.__ModuleLoader__.load({
       const ceiling = ticks.at(-1)
       const axisFormat = new Intl.NumberFormat(undefined, ceiling >= 10000 ? { notation: 'compact', maximumFractionDigits: 1 } : { maximumFractionDigits: 3 })
       const exactFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
-      const formatPoint = point => Number.isFinite(point[metric]) ? `${exactFormat.format(point[metric] / scale)} ${unit}` : '无记录'
+      const formatPoint = point => {
+        const value = point[metric]
+        if (!Number.isFinite(value)) return '无记录'
+        return `${tokens ? formatTokens(value) : exactFormat.format(value / scale)} ${unit}`
+      }
       const hasValues = points.some(point => Number.isFinite(point[metric]) && point.sessions > 0)
       const selectedIndex = points.findIndex(point => point.key === selection)
       const active = selectedIndex >= 0 ? selectedIndex : Math.max(0, points.findLastIndex(point => point.sessions > 0 && Number.isFinite(point[metric])))
@@ -1491,7 +1509,7 @@ window.__ModuleLoader__.load({
         !dated || !hasValues ? muted(dated ? '所选范围内没有这一指标的记录。' : '所选范围内没有可按日期展示的会话。', { role: 'status' })
           : h(React.Fragment, null,
             h('div', { className: 'dpt-trend-grid' },
-              h('div', { className: 'dpt-trend-axis', 'aria-hidden': true }, ticks.map(tick => h('span', { key: tick, style: { bottom: `${tick / ceiling * 100}%` } }, axisFormat.format(tick)))),
+              h('div', { className: 'dpt-trend-axis', 'aria-hidden': true }, ticks.map(tick => h('span', { key: tick, style: { bottom: `${tick / ceiling * 100}%` } }, tokens ? formatTokens(tick) : axisFormat.format(tick)))),
               h('div', { className: 'dpt-trend-plot' },
                 ticks.map(tick => h('span', { key: tick, 'aria-hidden': true, className: 'dpt-trend-guide', style: { bottom: `${tick / ceiling * 100}%` } })),
                 h('div', { role: 'group', 'aria-label': '趋势数据点，使用方向键查看', className: 'dpt-trend-points', style: { '--dpt-trend-count': points.length } },
@@ -1590,7 +1608,7 @@ window.__ModuleLoader__.load({
           h(PanelSection, { title: '会话统计', summary: scope.join(' · ') },
             h('div', { className: 'dpt-card' },
               h(DataFacts, { className: 'dpt-data-overview', items: [
-                ['会话数', analysisNumber(state.sessionCount)], ['Token 总量', analysisNumber(total.totalTokens)],
+                ['会话数', analysisNumber(state.sessionCount)], ['Token 总量', formatTokens(total.totalTokens)],
                 ['平均轮次耗时', analysisDuration(total.averageTurnMs)], ['工具错误', analysisNumber(total.toolErrors)],
               ] }),
               h('ul', { className: 'dpt-data-overview-details' },
@@ -1609,7 +1627,7 @@ window.__ModuleLoader__.load({
           items.length ? h('ul', { className: 'dpt-card' }, items.map(item => h(DisclosureRow, {
             key: item.key, title: item.key === 'unknown' ? '未知' : groupBy === 'Workspace' ? workspaceTitle({ title: item.label ?? item.key }) : item.label ?? item.key,
             detail: `${analysisNumber(item.sessions)} 个会话 · ${analysisNumber(item.turns)} 轮`,
-            trailing: item.totalTokens == null ? '—' : `${analysisNumber(item.totalTokens)} Token`, ...groups(`${groupBy}:${item.key}`),
+            trailing: item.totalTokens == null ? '—' : `${formatTokens(item.totalTokens)} Token`, ...groups(`${groupBy}:${item.key}`),
           }, h(AnalysisDetails, { total: item })))) : empty('没有符合条件的会话。')),
           view === 'sessions' && h(PanelSection, { title: '会话排行',
             headingActions: h('div', { className: 'dpt-toolbar-right dpt-dashboard-filters' }, pick('排行指标', rankBy, setRankBy, [
@@ -1618,11 +1636,12 @@ window.__ModuleLoader__.load({
           ranked.length ? h('ul', { className: 'dpt-card' }, ranked.map(item => h(DisclosureRow, {
             key: item.sessionId, title: sessionTitle(item),
             detail: [workspaceTitle({ title: item.workspace }), !routeFiltered && item.model !== 'unknown' && item.model, `${item.turns} 轮`].filter(Boolean).join(' · '),
-            trailing: rankBy === 'duration' ? analysisDuration(rankedValue(item)) : analysisNumber(rankedValue(item)),
+            trailing: rankBy === 'duration' ? analysisDuration(item.elapsedMs)
+              : rankBy === 'tokens' ? `${formatTokens(item.usage.totalTokens)} Token` : analysisNumber(rankedValue(item)),
             alwaysActions: button('执行时间线', () => setSelected(item), { className: 'dpt-row-btn', icon: 'clock' }), ...ranks(item.sessionId),
           },
-          h(DataFacts, { items: [['会话跨度', analysisDuration(item.elapsedMs)], ['输入 Token', analysisNumber(item.usage.inputTokens)],
-            ['输出 Token', analysisNumber(item.usage.outputTokens)], ['工具错误', analysisNumber(item.toolErrors)],
+          h(DataFacts, { items: [['会话跨度', analysisDuration(item.elapsedMs)], ['Token 总量', formatTokens(item.usage.totalTokens)], ['输入 Token', formatTokens(item.usage.inputTokens)],
+            ['输出 Token', formatTokens(item.usage.outputTokens)], ['工具错误', analysisNumber(item.toolErrors)],
             ['异常轮次', analysisNumber(item.turnErrors)]] })))) : empty('当前指标没有可排行的记录。')),
           view === 'tools' && h(PanelSection, { title: '工具调用排行', summary: state.toolRanking?.length === 12 ? '按调用量显示前 12 项' : undefined },
             state.toolRanking?.length ? h('ul', { className: 'dpt-card' }, state.toolRanking.map(tool => h(DisclosureRow, {

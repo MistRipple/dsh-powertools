@@ -1743,6 +1743,30 @@ smoke: try {
     await button('Skill', mainPanel).click()
     assert.equal(await skillSearch.inputValue(), 'retained-skill-filter')
     assert.equal(requestCount('skills'), 1)
+
+    // Leaving the toolbox unmounts it; reopening must paint the cached overview before the refresh lands.
+    const heldSummary = await page.evaluateHandle(() => {
+      const original = window.fetch
+      const gate = Promise.withResolvers()
+      window.fetch = async function (input, init) {
+        if (input === 'api/dsh-powertools' && init?.method === 'POST' && JSON.parse(init.body).action === 'summary') await gate.promise
+        return original.call(this, input, init)
+      }
+      return { release() { window.fetch = original; gate.resolve() } }
+    })
+    try {
+      const sessionRow = page.locator('[data-row-key^="session:"]').first()
+      await sessionRow.click()
+      await mainPanel.waitFor({ state: 'detached' })
+      await button('工具箱').click()
+      await mainPanel.locator('.dpt-data-overview').waitFor()
+      assert.equal(await mainPanel.getByText('正在读取概览数据…', { exact: true }).count(), 0, 'reopening paints the cached overview')
+      assert.equal(await mainPanel.getByText('会话统计', { exact: true }).count(), 1)
+    } finally {
+      await heldSummary.evaluate(state => state.release())
+      await heldSummary.dispose()
+    }
+    await mainPanel.locator('.dpt-data-overview dd').first().waitFor()
     console.log('PASS six toolbox pages mount on demand, retain filters and data across visits, and support repeated workspace drill-through')
     console.log('PASS default overview, filtered trend reconciliation, timeline, environment drill-through, schedule calendar, and MCP diagnostics')
     assert.deepEqual(pageErrors, [])

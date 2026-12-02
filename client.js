@@ -1970,7 +1970,7 @@ window.__ModuleLoader__.load({
               h('td', { 'data-error': tool.errors > 0 || undefined }, analysisNumber(tool.errors)))))))
     }
 
-    function OverviewPanel({ sessionList, navigation, dataVersion }) {
+    function OverviewPanel({ sessionList, navigation, dataVersion, overviewCache }) {
       const [state, setState] = useState({ loading: true })
       const [selected, setSelected] = useState(null)
       const [view, setView] = useState('groups')
@@ -1990,14 +1990,24 @@ window.__ModuleLoader__.load({
       const filterId = React.useId()
       useEffect(() => {
         const controller = new AbortController()
-        setState(previous => ({ ...previous, loading: true, error: '' }))
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
         const today = new Date()
         const start = new Date(today)
         if (timeRange !== 'all') start.setDate(start.getDate() - (Number(timeRange) - 1))
         const range = timeRange === 'all' ? {} : { dateFrom: dashboardDateKey(start.toISOString(), timeZone), dateTo: dashboardDateKey(today.toISOString(), timeZone) }
+        const cacheKey = JSON.stringify([timeZone, range, filters])
+        const cached = overviewCache?.get(cacheKey)
+        // Reopening the overview paints the last scan at once, then refreshes it in the background.
+        if (cached) setState({ loading: false, filters, timeRange, ...cached.result })
+        else setState(previous => ({ ...previous, loading: true, error: '' }))
         request('session-analysis', { action: 'summary', limit: 200, timeZone, ...range, ...filters }, controller.signal).then(result => {
-          if (!controller.signal.aborted) setState({ loading: false, filters, timeRange, ...result })
+          if (controller.signal.aborted) return
+          if (overviewCache) {
+            overviewCache.delete(cacheKey)
+            overviewCache.set(cacheKey, { at: Date.now(), result })
+            while (overviewCache.size > 12) overviewCache.delete(overviewCache.keys().next().value)
+          }
+          setState({ loading: false, filters, timeRange, ...result })
         }).catch(error => {
           if (!controller.signal.aborted) setState(previous => ({ ...previous, loading: false, error: error.message }))
         })
@@ -4618,7 +4628,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dpt-tab-panel', hidden: !active }, children)
     }, (previous, next) => !previous.active && !next.active)
 
-    function PowerTools({ useSessions, useWorkspaces, navigation, refresh, t, embedded = false }) {
+    function PowerTools({ useSessions, useWorkspaces, navigation, refresh, t, overviewCache, embedded = false }) {
       const [tab, setTab] = useState('overview')
       const [visited, setVisited] = useState(() => new Set(['overview']))
       const [reportRevision, setReportRevision] = useState(0)
@@ -4650,7 +4660,7 @@ window.__ModuleLoader__.load({
         h('nav', { className: 'dpt-nav', 'aria-label': '工具箱功能' },
           [['overview', '概览', 'layout-grid'], ['sessions', '会话', 'message-square'], ['environment', '环境', 'folder'], ['mcp', 'MCP', 'plug'], ['skills', 'Skill', 'wand-sparkles'], ['tasks', '任务与调度', 'clock']].map(([id, label, icon]) =>
             button(label, () => select(id), { key: id, icon, className: 'dpt-tab', 'aria-pressed': tab === id }))),
-        panel('overview', OverviewPanel, { sessionList, navigation, dataVersion: reportRevision }),
+        panel('overview', OverviewPanel, { sessionList, navigation, dataVersion: reportRevision, overviewCache }),
         panel('sessions', SessionPanel, { sessionList, workspaceList, navigation, refresh, host, toast, t, workspaceRequest,
           onDataChanged: () => setReportRevision(value => value + 1),
         }),
@@ -5662,7 +5672,8 @@ window.__ModuleLoader__.load({
         const t = ctx.locale.bind(SESSION_LOCALE)
         const refresh = () => ctx.sessions.refresh()
         const teamViews = new Map()
-        const panelProps = () => ({ navigation: ctx.uiWorkspace, refresh })
+        const overviewCache = new Map()
+        const panelProps = () => ({ navigation: ctx.uiWorkspace, refresh, overviewCache })
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL, locale: SESSION_LOCALE, inject: panelProps }, PowerTools))
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({ name: 'plugins.bundle.config', key: PANEL, locale: SESSION_LOCALE, inject: panelProps }, PowerToolsConfig))
 

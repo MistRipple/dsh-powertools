@@ -337,3 +337,28 @@ test('timeline includes session tool counts and only returns message text on an 
   assert.equal(detail.target.message.blocks[0].text, 'fixture')
   assert.equal(Object.hasOwn(detail.context[0], 'message'), false)
 })
+
+test('summary reads sessions concurrently and reuses a recent scan', async () => {
+  const observations = Array.from({ length: 12 }, (_, index) => ({ header: { id: `s${index}`, createdAt: 1000 + index }, events: [] }))
+  const byId = new Map(observations.map(observation => [observation.header.id, observation]))
+  let inFlight = 0, peak = 0, observes = 0
+  const operations = sessionAnalyticsOperations({ sessionQuery: {
+    listSessions: async () => observations.map(({ header }) => ({ header })),
+    observeSession: async id => {
+      observes++
+      inFlight++
+      peak = Math.max(peak, inFlight)
+      try {
+        await new Promise(resolve => setTimeout(resolve, 20))
+        return byId.get(id)
+      } finally { inFlight-- }
+    },
+  } })
+  const first = await operations({ action: 'summary', limit: 200 })
+  assert.equal(first.sessionCount, 12)
+  assert.equal(observes, 12)
+  assert.ok(peak > 1 && peak <= 6, `bounded concurrency, saw ${peak} in flight`)
+  const second = await operations({ action: 'summary', limit: 200 })
+  assert.equal(second.sessionCount, 12)
+  assert.equal(observes, 12, 'a repeated scan inside the cache window replays no session')
+})

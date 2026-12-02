@@ -631,6 +631,12 @@ window.__ModuleLoader__.load({
 .dpt .dpt-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 18px; }
 @media (pointer: coarse) { .dpt :is(input, select, textarea), .dpt :is(input, textarea).dpt-mono { font-size: 16px; } }
 .dpt-empty { padding: 14px 16px; }
+.dpt-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.dpt-skeleton { display: grid; gap: 10px; padding: 2px 0; }
+.dpt-skeleton-row { height: 46px; border-radius: 10px; background: linear-gradient(90deg, var(--dpt-module) 25%, color-mix(in srgb, var(--dpt-module), var(--dsw-alias-label-primary) 7%) 37%, var(--dpt-module) 63%); background-size: 400% 100%; animation: dpt-shimmer 1.6s ease infinite; }
+.dpt-skeleton-row[data-short] { height: 30px; }
+@keyframes dpt-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .dpt-skeleton-row { animation: none; } }
 .dpt-empty-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .dpt-scroll-box { max-height: 220px; overflow-y: auto; padding-inline-end: 4px; }
 .dpt-repo-scroll { max-height: 420px; overflow-y: auto; padding-inline-end: 4px; }
@@ -1184,6 +1190,10 @@ window.__ModuleLoader__.load({
     const empty = (message, onReset) => h('div', { className: `dpt-card dpt-empty${onReset ? ' dpt-empty-row' : ''}` },
       muted(message, { role: 'status' }),
       onReset && button('重置筛选', onReset, { icon: 'x', iconSize: 13 }))
+    // Placeholder rows keep a panel's shape while its first read is still in flight.
+    const skeleton = (label, rows = 4) => h('div', { className: 'dpt-skeleton', role: 'status' },
+      h('span', { className: 'dpt-sr' }, label),
+      Array.from({ length: rows }, (_, index) => h('div', { key: index, className: 'dpt-skeleton-row' })))
     const pill = (text, tone = 'idle', id) => h('span', { id, className: 'dpt-pill', 'data-tone': tone }, text)
 
     function useHostStatus() {
@@ -1723,7 +1733,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dpt-panel' },
           h('p', { className: 'dpt-summary dpt-ellipsis', title: title || sessionId, dir: 'auto' }, title || sessionId),
           state.error && h('div', { className: 'dpt-drawer-bar' }, feedback(state.error, true), button('重试读取', retryTimeline, { icon: 'refresh-cw' })),
-          state.loading && empty('正在读取执行时间线…'),
+          state.loading && skeleton('正在读取执行时间线…', 6),
           !state.loading && !state.error && h(React.Fragment, null,
             h('div', { className: 'dpt-toolbar dpt-detail-toolbar' },
               h(Segmented, { label: '时间线视图', value: view, onChange: setView, items: [
@@ -2071,7 +2081,7 @@ window.__ModuleLoader__.load({
           h('div', { id: filterId, hidden: !showFilters, className: 'dpt-actions dpt-dashboard-filters' },
             filter('全部日期', 'date', [...(state.options?.dates ?? [])].sort((a, b) => a.key === 'unknown' ? 1 : b.key === 'unknown' ? -1 : b.key.localeCompare(a.key))), filter('全部 Provider', 'provider', state.options?.providers), filter('全部模型', 'model', state.options?.models))),
         state.error && feedback(hasResult ? `更新失败，仍显示上次结果。${state.error} 可点击「刷新概览」重试。` : state.error, true),
-        state.loading && !hasResult && empty('正在读取概览数据…'),
+        state.loading && !hasResult && skeleton('正在读取概览数据…', 5),
         hasResult && h(React.Fragment, null,
           h(PanelSection, { title: '会话统计', summary: scope.join(' · ') },
             routeFiltered && muted('Token 统计符合筛选的模型请求，其余指标按匹配会话统计。'),
@@ -2179,7 +2189,8 @@ window.__ModuleLoader__.load({
             h('div', { key: warning }, muted(warning)))),
           loadError && h('div', { className: 'dpt-drawer-bar' }, h('span', { role: 'alert' }, loadError),
             button(t('retry'), () => load(), { icon: 'refresh-cw', disabled: status.busy })),
-          !loadError && (!batches || !batches.length) && muted(t(batches ? 'recycleEmpty' : 'recycleLoading')),
+          !loadError && !batches && skeleton(t('recycleLoading'), 4),
+          !loadError && batches && !batches.length && muted(t('recycleEmpty')),
           batches?.map(batch => {
             const { batchId, deletedAt, rootSessionIds, items, restoreReason, batchRestoreReason } = batch
             const children = new Map()
@@ -2555,10 +2566,9 @@ window.__ModuleLoader__.load({
             iconButton(t('recycleBin'), 'trash', () => setRecycleOpen(true), { disabled: host.info?.sessionDelete === false }))),
         recycleOpen && h(SessionRecycleBin, { t, close: () => setRecycleOpen(false), refresh: () => { onDataChanged(); return silentRefresh() }, notify: toast.show }),
         rows.length === 0
-          ? empty(usingContentSearch && contentSearch.loading
-            ? '正在检索会话正文…'
-            : (sessionList.phase === 'ready' ? '没有符合条件的会话。' : '正在读取会话…'),
-            sessionList.phase === 'ready' && hasSessionFilters && !(usingContentSearch && contentSearch.loading) ? resetSessionFilters : undefined)
+          ? usingContentSearch && contentSearch.loading ? skeleton('正在检索会话正文…', 6)
+            : sessionList.phase !== 'ready' ? skeleton('正在读取会话…', 6)
+              : empty('没有符合条件的会话。', hasSessionFilters ? resetSessionFilters : undefined)
           : h('ul', { className: 'dpt-card', 'data-selecting': selectedRows.length > 0 || undefined },
             visibleRows.map((item, index) => h(SessionRow, {
                sessionsById: sessionList.byId,
@@ -2837,8 +2847,8 @@ window.__ModuleLoader__.load({
       }, [active, version])
     }
 
-    function useMcpList(active, enabled) {
-      const [view, setView] = useState(null)
+    function useMcpList(active, enabled, cache) {
+      const [view, setView] = useState(() => enabled ? (cache?.get('mcp') ?? null) : null)
       const [error, setError] = useState('')
       const [reloading, setReloading] = useState(false)
       const generation = useRef(0)
@@ -2848,7 +2858,7 @@ window.__ModuleLoader__.load({
         if (manual) setReloading(true)
         try {
           const next = await request('mcp', { action: 'list' }, signal)
-          if (current === generation.current && !signal?.aborted) { setView(next); setError('') }
+          if (current === generation.current && !signal?.aborted) { cache?.set('mcp', next); setView(next); setError('') }
         } catch (error) {
           if (current === generation.current && !signal?.aborted) setError(error.message)
         } finally {
@@ -2861,7 +2871,10 @@ window.__ModuleLoader__.load({
           setView(null)
           setError('')
           setReloading(false)
+          return
         }
+        const cached = cache?.get('mcp')
+        if (cached) setView(previous => previous ?? cached)
       }, [enabled])
       useListPolling(active && enabled, refresh, enabled)
       return { view, error, reloading, refresh: () => refresh(undefined, true) }
@@ -3011,7 +3024,8 @@ window.__ModuleLoader__.load({
           key: row.name, row, notify, onUpdated,
           disclosure: disclosure(row.name, !row.configured),
         })))
-        : empty(rows ? '尚未在 DSH 凭据文件中保存凭据，也没有待配置的 MCP 凭据引用。' : error ? '凭据列表暂不可用。' : '正在读取凭据状态…'))
+        : rows ? empty('尚未在 DSH 凭据文件中保存凭据，也没有待配置的 MCP 凭据引用。')
+          : error ? empty('凭据列表暂不可用。') : skeleton('正在读取凭据状态…', 3))
     }
 
     function McpRow({ row, revision, credentialNames, refresh, removed, disclosure, onProbed, notify }) {
@@ -3181,10 +3195,10 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function McpPanel({ host, toast, active }) {
+    function McpPanel({ host, toast, active, panelCache }) {
       const mcpAvailable = host.info?.mcp === true
       const credentialsAvailable = host.info?.credentials === true
-      const { view, error, reloading, refresh } = useMcpList(active, mcpAvailable)
+      const { view, error, reloading, refresh } = useMcpList(active, mcpAvailable, panelCache)
       const [query, search] = useState('')
       const [sourceFilter, setSourceFilter] = useState('all')
       const [statusFilter, setStatusFilter] = useState('all')
@@ -3235,7 +3249,7 @@ window.__ModuleLoader__.load({
       const openKeys = visibleRows.filter(row => disclosure.isOpen(row.name, Boolean(row.enabled && mcpIssues[row.status]))).map(row => row.name)
 
       if (!host.info) {
-        if (host.loading) return empty('正在检查 MCP 与凭据服务…')
+        if (host.loading) return skeleton('正在检查 MCP 与凭据服务…', 4)
         return h('div', { className: 'dpt-message' },
           h('div', { className: 'dpt-message-text', role: 'alert' }, host.error || '无法读取 MCP 与凭据服务状态。'),
           button('重新检查服务', host.check, { icon: 'refresh-cw' }))
@@ -3289,12 +3303,13 @@ window.__ModuleLoader__.load({
               removed: name => { toast.show(`已移除服务器 · ${name}`); void reloadCredentials() },
             }))))
         })(), scroller.sentinel)
-          : empty(rows.length
-            ? '没有符合条件的 MCP 服务器。'
-            : !mcpAvailable ? 'MCP 服务不可用。可从「凭据管理」查看或更新 DSH 凭据。'
-              : error ? 'MCP 服务器列表读取失败。请点击「刷新 MCP」重试。'
-                : view ? (mcpWritable ? '暂无 MCP 服务器，点击右上角「新增服务器」添加。' : '暂无 MCP 服务器。当前配置为只读，无法新增服务器。')
-                  : '正在读取 MCP 服务器…', rows.length && hasActiveFilter ? resetFilters : undefined))
+          : !view && !error && mcpAvailable ? skeleton('正在读取 MCP 服务器…', 5)
+            : empty(rows.length
+              ? '没有符合条件的 MCP 服务器。'
+              : !mcpAvailable ? 'MCP 服务不可用。可从「凭据管理」查看或更新 DSH 凭据。'
+                : error ? 'MCP 服务器列表读取失败。请点击「刷新 MCP」重试。'
+                  : mcpWritable ? '暂无 MCP 服务器，点击右上角「新增服务器」添加。' : '暂无 MCP 服务器。当前配置为只读，无法新增服务器。',
+              rows.length && hasActiveFilter ? resetFilters : undefined))
     }
 
     const skillSources = { 'project-dsh': '项目 · DSH', 'project-agents': '项目 · Agents', 'user-dsh': '个人 · DSH', 'user-agents': '个人 · Agents', bundled: '内置', runtime: '插件', custom: '自定义目录' }
@@ -3675,7 +3690,8 @@ window.__ModuleLoader__.load({
             },
             onInstall,
           })))),
-        (!repositories || !repositories.length) && empty(repositories ? '尚未添加 Skill 仓库。' : failure ? '仓库列表暂不可用。' : '正在读取 Skill 仓库…'))
+        (!repositories || !repositories.length) && (repositories ? empty('尚未添加 Skill 仓库。')
+          : failure ? empty('仓库列表暂不可用。') : skeleton('正在读取 Skill 仓库…', 3)))
     }
 
     function InstructionRow({ row, workspaceId, disclosure, refresh, notify }) {
@@ -3819,7 +3835,7 @@ window.__ModuleLoader__.load({
         : empty(rows ? '当前作用域没有可管理的指令文件。' : error ? '指令文件暂不可用。' : '正在扫描指令文件…'))
     }
 
-    function SkillsPanel({ workspaceList, sessionList, navigation, host, toast, t }) {
+    function SkillsPanel({ workspaceList, sessionList, navigation, host, toast, t, panelCache }) {
       const main = Object.values(sessionList.byId).find(item => item.retainedBy?.mainView > 0)
       const current = workspaceList.items.find(item => item.sessionIds.includes(main?.id) || item.path === main?.cwd)
       const [override, setWorkspace] = useState(null)
@@ -3827,7 +3843,8 @@ window.__ModuleLoader__.load({
       const [query, search] = useState('')
       const [sourceFilter, setSourceFilter] = useState('all')
       const [permFilter, setPermFilter] = useState('all')
-      const [catalog, setCatalog] = useState(null)
+      const catalogKey = `skills:${workspace}:${main?.id ?? ''}`
+      const [catalog, setCatalog] = useState(() => panelCache?.get(catalogKey) ?? null)
       const skillsUnavailable = host.info?.skills === false
       const rows = skillsUnavailable ? null : catalog?.skills ?? null
       const catalogScope = catalog?.catalogScope
@@ -3844,7 +3861,14 @@ window.__ModuleLoader__.load({
         if (manual) setReloading(true)
         try {
           const result = await request('skills', { ...scope, action: 'list' }, signal)
-          if (generation.current === currentGen && !signal?.aborted) { setCatalog(result); setError('') }
+          if (generation.current === currentGen && !signal?.aborted) {
+            if (panelCache) {
+              panelCache.set(catalogKey, result)
+              while (panelCache.size > 32) panelCache.delete(panelCache.keys().next().value)
+            }
+            setCatalog(result)
+            setError('')
+          }
         } catch (error) {
           if (generation.current === currentGen && !signal?.aborted) { setCatalog(null); setError(error.message) }
         } finally {
@@ -3853,7 +3877,7 @@ window.__ModuleLoader__.load({
       }
       useEffect(() => {
         const abort = new AbortController()
-        setCatalog(null)
+        setCatalog(panelCache?.get(catalogKey) ?? null)
         setImporting(false)
         setError('')
         if (!skillsUnavailable) void refresh(abort.signal)
@@ -3946,11 +3970,11 @@ window.__ModuleLoader__.load({
                 h('p', null, `已移除 ${row.name} 至恢复目录`),
                 h(PathLine, { value, label: '恢复目录' })), { sticky: true }),
             })))), scroller.sentinel)
-          : empty(rows
-            ? allRows.length ? '没有符合条件的 Skill。' : '当前范围没有 Skill。'
-            : skillsUnavailable ? '当前 DSH 配置未加载 Skill 服务。'
-              : error ? 'Skill 列表暂不可用。'
-                : '正在发现 Skill…', allRows.length > 0 && hasActiveFilter ? resetFilters : undefined))
+          : !rows && !skillsUnavailable && !error ? skeleton('正在发现 Skill…', 6)
+            : empty(rows
+              ? allRows.length ? '没有符合条件的 Skill。' : '当前范围没有 Skill。'
+              : skillsUnavailable ? '当前 DSH 配置未加载 Skill 服务。' : 'Skill 列表暂不可用。',
+              allRows.length > 0 && hasActiveFilter ? resetFilters : undefined))
     }
 
     const jobStates = { running: '运行中', stopping: '停止中', completed: '已完成', killed: '已停止', failed: '已失败' }
@@ -4118,7 +4142,7 @@ window.__ModuleLoader__.load({
             button('下一个', () => shift(1), { className: 'dpt-row-btn' }),
             button('今天', goToday, { className: 'dpt-row-btn', disabled: todayActive, 'aria-current': todayActive ? 'date' : undefined }))),
         error && h('div', { className: 'dpt-actions dpt-calendar-feedback' }, feedback(error, true), button('重试', () => setRevision(value => value + 1), { icon: 'refresh-cw' })),
-        !dashboard && loading && !error && empty('正在读取调度数据…'),
+        !dashboard && loading && !error && skeleton('正在读取调度数据…', 5),
         dashboard && h(React.Fragment, null,
           h('div', { className: 'dpt-drawer-bar' },
             muted(`活跃 ${counts.active} · 暂停 ${counts.paused} · 结束 ${counts.ended}${counts.executing > 0 ? ` · 执行中 ${counts.executing}` : ''}`),
@@ -4149,11 +4173,15 @@ window.__ModuleLoader__.load({
           detailMode === 'history' && muted([historyPartial && '部分历史不可用', retention && `每项保留 ${retention.records} 条 / ${retention.days} 天`].filter(Boolean).join(' · '))))
     }
 
-    function useTaskList(feature, resultKey, enabled, active) {
-      const [state, setState] = useState({ rows: null, error: '', reloading: false })
+    function useTaskList(feature, resultKey, enabled, active, cache) {
+      const key = `task:${feature}`
+      const [state, setState] = useState(() => enabled && cache?.has(key)
+        ? { rows: cache.get(key), error: '', reloading: false }
+        : { rows: null, error: '', reloading: false })
       const generation = useRef(0)
       useEffect(() => {
         if (!enabled) setState({ rows: null, error: '', reloading: false })
+        else if (cache?.has(key)) setState(previous => previous.rows ? previous : { rows: cache.get(key), error: '', reloading: false })
         return () => { generation.current++ }
       }, [enabled])
       async function refresh(signal, manual = false) {
@@ -4164,7 +4192,10 @@ window.__ModuleLoader__.load({
           const result = await request(feature, { action: 'list' }, signal)
           const rows = result[resultKey]
           if (!Array.isArray(rows)) throw new Error('服务返回的列表格式无效。')
-          if (current === generation.current && !signal?.aborted) setState({ rows, error: '', reloading: false })
+          if (current === generation.current && !signal?.aborted) {
+            cache?.set(key, rows)
+            setState({ rows, error: '', reloading: false })
+          }
         } catch (error) {
           if (current === generation.current && !signal?.aborted) setState(previous => ({ ...previous, error: error.message, reloading: false }))
         }
@@ -4375,11 +4406,11 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function TasksPanel({ sessionList, navigation, host, toast, active }) {
+    function TasksPanel({ sessionList, navigation, host, toast, active, panelCache }) {
       const jobsAvailable = Boolean(host.info && host.info.jobs !== false)
       const scheduleAvailable = Boolean(host.info && host.info.schedule !== false)
-      const jobsState = useTaskList('jobs', 'jobs', jobsAvailable, active)
-      const scheduleState = useTaskList('schedule', 'schedules', scheduleAvailable, active)
+      const jobsState = useTaskList('jobs', 'jobs', jobsAvailable, active, panelCache)
+      const scheduleState = useTaskList('schedule', 'schedules', scheduleAvailable, active, panelCache)
       const jobs = jobsState.rows
       const schedules = scheduleState.rows
       const refresh = () => Promise.all([jobsState.refresh(), scheduleState.refresh()])
@@ -4486,9 +4517,9 @@ window.__ModuleLoader__.load({
                 navigation, refresh, notify: toast.show,
                 disclosure: disclosure(`schedule:${item.id}`),
               }))))
-          : !failed && empty(complete
-            ? (hasActiveFilter ? '没有符合条件的任务或定时调度。' : '当前没有后台任务或定时调度。')
-            : '正在读取后台任务与定时调度…', complete && hasActiveFilter ? resetFilters : undefined),
+          : !failed && (complete
+            ? empty(hasActiveFilter ? '没有符合条件的任务或定时调度。' : '当前没有后台任务或定时调度。', hasActiveFilter ? resetFilters : undefined)
+            : skeleton('正在读取后台任务与定时调度…', 5)),
         clearingEnded && h(Confirm, {
           title: `清理 ${endedScheduleCount} 条已结束的定时任务`,
           label: '确认清理',
@@ -4504,15 +4535,20 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    function useEnvironmentOverview(dataVersion) {
-      const [state, setState] = useState({ loading: true, data: null, error: '' })
+    function useEnvironmentOverview(dataVersion, cache) {
+      const [state, setState] = useState(() => cache?.get('environment')
+        ? { loading: false, data: cache.get('environment'), error: '' }
+        : { loading: true, data: null, error: '' })
       const generation = useRef(0)
       async function reload(signal) {
         const current = ++generation.current
         setState(previous => ({ ...previous, loading: true, error: '' }))
         try {
           const data = await request('environment', { action: 'list' }, signal)
-          if (current === generation.current && !signal?.aborted) setState({ loading: false, data, error: '' })
+          if (current === generation.current && !signal?.aborted) {
+            cache?.set('environment', data)
+            setState({ loading: false, data, error: '' })
+          }
         } catch (error) {
           if (current === generation.current && !signal?.aborted) setState(previous => ({ ...previous, loading: false, error: error.message }))
         }
@@ -4607,8 +4643,8 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function EnvironmentPanel({ dataVersion, sessionList, openSessions }) {
-      const state = useEnvironmentOverview(dataVersion)
+    function EnvironmentPanel({ dataVersion, sessionList, openSessions, panelCache }) {
+      const state = useEnvironmentOverview(dataVersion, panelCache)
       const [view, setView] = useState('presets')
       const { data } = state
       return h('div', { className: 'dpt-panel', 'aria-busy': state.loading },
@@ -4619,7 +4655,7 @@ window.__ModuleLoader__.load({
           ] }),
           iconButton('刷新环境概览', 'refresh-cw', () => state.reload(), { disabled: state.loading, iconClass: state.loading ? 'dpt-spin' : '' })),
         state.error && feedback(state.error, true),
-        !data && state.loading && empty('正在读取环境概览…'),
+        !data && state.loading && skeleton('正在读取环境概览…', 4),
         data && (view === 'presets' ? h(PresetRows, { data, sessionList }) : h(WorkspaceRows, { data, sessionList, openSessions })))
     }
 
@@ -4628,7 +4664,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dpt-tab-panel', hidden: !active }, children)
     }, (previous, next) => !previous.active && !next.active)
 
-    function PowerTools({ useSessions, useWorkspaces, navigation, refresh, t, overviewCache, embedded = false }) {
+    function PowerTools({ useSessions, useWorkspaces, navigation, refresh, t, overviewCache, panelCache, embedded = false }) {
       const [tab, setTab] = useState('overview')
       const [visited, setVisited] = useState(() => new Set(['overview']))
       const [reportRevision, setReportRevision] = useState(0)
@@ -4664,12 +4700,12 @@ window.__ModuleLoader__.load({
         panel('sessions', SessionPanel, { sessionList, workspaceList, navigation, refresh, host, toast, t, workspaceRequest,
           onDataChanged: () => setReportRevision(value => value + 1),
         }),
-        panel('environment', EnvironmentPanel, { dataVersion: reportRevision, sessionList,
+        panel('environment', EnvironmentPanel, { dataVersion: reportRevision, sessionList, panelCache,
           openSessions: (id, view) => { setWorkspaceRequest({ id, view }); select('sessions') },
         }),
-        panel('mcp', McpPanel, { host, toast }),
-        panel('skills', SkillsPanel, { sessionList, workspaceList, navigation, host, toast, t }),
-        panel('tasks', TasksPanel, { sessionList, navigation, host, toast }),
+        panel('mcp', McpPanel, { host, toast, panelCache }),
+        panel('skills', SkillsPanel, { sessionList, workspaceList, navigation, host, toast, t, panelCache }),
+        panel('tasks', TasksPanel, { sessionList, navigation, host, toast, panelCache }),
         toast.node)
       const stylesheet = h('style', null, css)
       if (embedded) return h('div', { ref: rootRef, className: 'dpt dpt-inline' }, stylesheet, controls)
@@ -5039,9 +5075,9 @@ window.__ModuleLoader__.load({
     `
 
 
-    function ContextSessionCosts({ sessionId, revision, t }) {
+    function ContextSessionCosts({ sessionId, revision, t, cache }) {
       const [refresh, setRefresh] = useState(0)
-      const [state, setState] = useState(() => ({ sessionId, data: null, loading: false, error: null }))
+      const [state, setState] = useState(() => ({ sessionId, data: cache?.get(sessionId) ?? null, loading: false, error: null }))
 
       useEffect(() => {
         if (typeof sessionId !== 'string' || !sessionId) {
@@ -5050,11 +5086,17 @@ window.__ModuleLoader__.load({
         }
         const controller = new AbortController()
         let current = true
+        const cached = cache?.get(sessionId) ?? null
         setState(previous => previous.sessionId === sessionId
           ? { ...previous, loading: true, error: null }
-          : { sessionId, data: null, loading: true, error: null })
+          : { sessionId, data: cached, loading: !cached, error: null })
         request('session-analysis', { action: 'costs', sessionId }, controller.signal).then(value => {
           if (!current) return
+          if (cache) {
+            cache.delete(sessionId)
+            cache.set(sessionId, value)
+            while (cache.size > 24) cache.delete(cache.keys().next().value)
+          }
           setState({ sessionId, data: value, loading: false, error: null })
         }).catch(error => {
           if (!current || error?.name === 'AbortError') return
@@ -5156,7 +5198,7 @@ window.__ModuleLoader__.load({
         })) : h('p', { className: 'dpt-context-note' }, t(insights ? 'insightsEventsEmpty' : 'insightsUnavailable')))
     }
 
-    function ConversationContext({ sessionId, useProjection, t }) {
+    function ConversationContext({ sessionId, useProjection, t, costCache }) {
       const pressure = useProjection('contextPressure')
       const breakdown = useProjection('contextBreakdown')
       const history = useProjection('dshPowerToolsContextHistory')
@@ -5168,7 +5210,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dpt-context-grid' }, h(ContextOverview, { insights, t }),
           h('div', { className: 'dpt-context-pair' }, h(ContextWindow, { pressure, t }), h(ContextComposition, { breakdown, t })),
           h(ContextRequestPair, { key: sessionId, history, t }),
-          h(ContextSessionCosts, { key: `costs-${sessionId}`, sessionId, revision: `${history?.totalRequests ?? 0}/${history?.insights?.completedTurns ?? 0}`, t }),
+          h(ContextSessionCosts, { key: `costs-${sessionId}`, sessionId, revision: `${history?.totalRequests ?? 0}/${history?.insights?.completedTurns ?? 0}`, t, cache: costCache }),
           h('div', { className: 'dpt-context-pair', 'data-stack': hasTools !== hasEvents ? '' : undefined },
             h(ContextToolRanking, { insights, t }), h(ContextEvents, { insights, t }))))
     }
@@ -5657,7 +5699,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dpt-team' }, state.team
           ? h(TeamSnapshot, { ...state, sessionId, t, navigation, refresh, view, updateView, cache })
           : state.error ? h('div', { role: 'alert' }, state.error, ' ', button(t('retry'), refresh))
-            : h('p', { role: 'status' }, t('teamLoad'))))
+            : skeleton(t('teamLoad'), 5)))
     }
     function ConversationTeam(props) { return h(AgentTeamPanel, { key: props.sessionId, ...props }) }
 
@@ -5673,7 +5715,8 @@ window.__ModuleLoader__.load({
         const refresh = () => ctx.sessions.refresh()
         const teamViews = new Map()
         const overviewCache = new Map()
-        const panelProps = () => ({ navigation: ctx.uiWorkspace, refresh, overviewCache })
+        const panelCache = new Map()
+        const panelProps = () => ({ navigation: ctx.uiWorkspace, refresh, overviewCache, panelCache })
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL, locale: SESSION_LOCALE, inject: panelProps }, PowerTools))
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({ name: 'plugins.bundle.config', key: PANEL, locale: SESSION_LOCALE, inject: panelProps }, PowerToolsConfig))
 
@@ -5713,8 +5756,10 @@ window.__ModuleLoader__.load({
           },
         }), 'PowerTools session deletion menu')
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL, order: 20, label: '工具箱' }, PowerToolsIcon))
+        const costCache = new Map()
         ctx.slots.inject('conversation.view', () => ctx.slots.register({
           name: 'conversation.view', id: `${PANEL}.context`, order: 120, locale: SESSION_LOCALE, label: () => t('contextTab'),
+          inject: () => ({ costCache }),
         }, ConversationContext))
         ctx.slots.inject('conversation.view', () => ctx.slots.register({
           name: 'conversation.view', id: `${PANEL}.team`, order: 121, locale: SESSION_LOCALE, label: () => t('teamTab'),

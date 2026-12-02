@@ -1760,7 +1760,7 @@ smoke: try {
       await mainPanel.waitFor({ state: 'detached' })
       await button('工具箱').click()
       await mainPanel.locator('.dpt-data-overview').waitFor()
-      assert.equal(await mainPanel.getByText('正在读取概览数据…', { exact: true }).count(), 0, 'reopening paints the cached overview')
+      assert.equal(await mainPanel.locator('.dpt-skeleton').count(), 0, 'reopening paints the cached overview')
       assert.equal(await mainPanel.getByText('会话统计', { exact: true }).count(), 1)
     } finally {
       await heldSummary.evaluate(state => state.release())

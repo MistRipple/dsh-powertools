@@ -1059,30 +1059,16 @@ window.__ModuleLoader__.load({
       rose: 'var(--dpt-chart-rose)', green: 'var(--dpt-chart-green)', coral: 'var(--dpt-chart-coral)', neutral: 'var(--dpt-chart-neutral)',
     }
     const rankedChartColors = [chartColor.blue, chartColor.teal, chartColor.violet, chartColor.amber, chartColor.rose]
-    const workspaceBadgeColors = [
-      'var(--dsw-alias-brand-primary, var(--dsw-alias-state-success-primary))',
-      'var(--dsw-alias-state-warn-primary)',
-      'var(--dsw-alias-state-warn-primary)',
-      'var(--dsw-alias-state-success-primary)',
-      'color-mix(in oklch, var(--dsw-alias-brand-primary, var(--dsw-alias-state-success-primary)), var(--dsw-alias-state-success-primary) 40%)',
-      'color-mix(in oklch, var(--dsw-alias-state-success-primary), var(--dsw-alias-state-warn-primary) 50%)',
-    ]
+    // Workspace identity uses the same categorical tokens as the charts, so no two badges share a hue.
+    const workspaceBadgeColors = [chartColor.blue, chartColor.teal, chartColor.violet, chartColor.amber, chartColor.rose, chartColor.green]
 
     function assignWorkspaceBadgeColors(workspaces) {
-      // The oldest workspace gets first choice regardless of sidebar order.
+      // The oldest workspace takes the first color, so adding one later never repaints the others.
       const ordered = [...workspaces].sort((a, b) =>
         (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.workspaceId.localeCompare(b.workspaceId))
       const colors = new Map()
-      const used = new Set()
-      const count = workspaceBadgeColors.length
-      for (const workspace of ordered) {
-        if (used.size === count) used.clear()
-        let hash = 0
-        for (const char of workspace.workspaceId) hash = (Math.imul(hash, 31) + char.codePointAt(0)) >>> 0
-        let index = hash % count
-        while (used.has(index)) index = (index + 1) % count
-        used.add(index)
-        colors.set(workspace.workspaceId, workspaceBadgeColors[index])
+      for (const [index, workspace] of ordered.entries()) {
+        colors.set(workspace.workspaceId, workspaceBadgeColors[index % workspaceBadgeColors.length])
       }
       return colors
     }

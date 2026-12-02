@@ -2,7 +2,7 @@
 
 DSH PowerTools 是一个 DeepSeek Harness 插件。通过侧栏「工具箱」或「插件 → DSH 工具箱」管理会话、MCP 与凭据、Skill 与指令文件、后台任务与定时调度。发送按钮左边的增强图标可直接改写输入框里的草稿。DSH 可以直接加载本地源码目录。
 
-![工具箱概览：会话统计、日期趋势与工作区 Token 分布](https://raw.githubusercontent.com/MistRipple/dsh-powertools/main/docs/screenshots/toolbox-overview.png)
+![工具箱概览：会话统计、日期趋势与工作区 Token 分布](docs/screenshots/toolbox-overview.png)
 
 ## 安装
 
@@ -25,7 +25,7 @@ dsh plugin --profile desktop add "link:$PWD"
 
 在已有消息的对话顶部选择「上下文」。标签折叠时，从同一行的「…」打开。
 
-![上下文面板：窗口占用、请求占用趋势与累计构成](https://raw.githubusercontent.com/MistRipple/dsh-powertools/main/docs/screenshots/context-panel.png)
+![上下文面板：窗口占用、请求占用趋势与累计构成](docs/screenshots/context-panel.png)
 
 - **会话概况**汇总轮次、步骤、模型回复和工具调用次数。一次用户提问可以触发多步模型请求与工具调用。
 - **窗口占用**用环图显示下次请求预计占用的窗口比例，旁边列出预计用量、剩余空间和总容量。仅有最近一次实报时会标明来源。窗口容量未知时，仅显示可用读数。
@@ -39,7 +39,7 @@ dsh plugin --profile desktop add "link:$PWD"
 
 在对话顶部选择「编队」，空间不足时从「…」打开。从子 Agent 会话进入也能看到同一编队。
 
-![编队面板：成员关系、协作动态、成员详情与共享任务](https://raw.githubusercontent.com/MistRipple/dsh-powertools/main/docs/screenshots/team-panel.png)
+![编队面板：成员关系、协作动态、成员详情与共享任务](docs/screenshots/team-panel.png)
 
 - **编队概况**汇总成员数、运行状态、层级和协作事件数。
 - **成员关系**支持搜索和仅查看运行中的成员。选中成员可查看分工、上下级关系、模型、轮次、步骤、已记录的 Token 和负责的任务，也可打开对应会话。

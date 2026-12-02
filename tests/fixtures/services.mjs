@@ -4,6 +4,7 @@ import { reply } from './mcp.js'
 
 const port = Number(process.argv[2] ?? 0)
 const modelLog = process.argv[3]
+const contextTurns = JSON.parse(process.env.DSH_FIXTURE_CONTEXT_TURNS ?? '[]')
 const server = createServer(async (request, response) => {
   if (request.method !== 'POST') { response.writeHead(405).end(); return }
   const chunks = []
@@ -37,12 +38,23 @@ const server = createServer(async (request, response) => {
     result = `目标：${target}\n交付物：待确认。`
   }
   const overviewSample = process.env.DSH_SMOKE_DASHBOARDS_ONLY === '1' && !enhancement
+  const lastContent = body.messages.at(-1)?.content
+  const toolResult = Array.isArray(lastContent) && lastContent.find(part => part.type === 'tool_result')
+  const contextTurn = contextTurns.find(turn => toolResult ? turn.tool?.id === toolResult.tool_use_id : JSON.stringify(lastContent).includes(turn.prompt))
+  if (contextTurn && !enhancement) result = contextTurn.reply
+  const tool = !toolResult && contextTurn?.tool
+  const promptTokens = overviewSample ? 1_250_000 : tool?.inputTokens ?? contextTurn?.inputTokens ?? 10
+  const cacheRead = contextTurn ? Math.floor(promptTokens / 2) : 0
+  const usage = { input_tokens: promptTokens - cacheRead, output_tokens: 0 }
+  if (contextTurn) usage.cache_read_input_tokens = cacheRead
   const events = [
-    { type: 'message_start', message: { id: 'msg_powertools', model: body.model, usage: { input_tokens: overviewSample ? 1_250_000 : 10, output_tokens: 0 } } },
-    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
-    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: result } },
+    { type: 'message_start', message: { id: 'msg_powertools', model: body.model, usage } },
+    { type: 'content_block_start', index: 0, content_block: tool
+      ? { type: 'tool_use', id: tool.id, name: tool.name, input: {} } : { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: tool
+      ? { type: 'input_json_delta', partial_json: JSON.stringify(tool.input) } : { type: 'text_delta', text: result } },
     { type: 'content_block_stop', index: 0 },
-    { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: overviewSample ? 1500 : 10 } },
+    { type: 'message_delta', delta: { stop_reason: tool ? 'tool_use' : 'end_turn' }, usage: { output_tokens: overviewSample ? 1500 : contextTurn ? 256 : 10 } },
     { type: 'message_stop' },
   ]
   response.writeHead(200, { 'content-type': 'text/event-stream' })

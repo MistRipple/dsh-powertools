@@ -14,6 +14,8 @@ const desktop = process.env.DSH_DESKTOP_APP
 const enhanceOnly = process.env.DSH_SMOKE_ENHANCE_ONLY === '1'
 const sessionsOnly = process.env.DSH_SMOKE_SESSIONS_ONLY === '1'
 const dashboardsOnly = process.env.DSH_SMOKE_DASHBOARDS_ONLY === '1'
+const contextOnly = process.env.DSH_SMOKE_CONTEXT_ONLY === '1'
+const teamOnly = process.env.DSH_SMOKE_TEAM_ONLY === '1'
 const skillDiffOnly = process.env.DSH_SMOKE_SKILL_DIFF_ONLY === '1'
 const screenDirectory = process.env.DSH_SMOKE_SCREENSHOTS
 const playwright = process.env.DSH_PLAYWRIGHT_MODULE ?? 'playwright-core'
@@ -28,6 +30,16 @@ const documents = path.join(root, 'Documents')
 const sessionWorkspace = path.join(documents, 'deepseek-harness', 'default-workspace')
 const imported = path.join(root, 'skill with spaces')
 const modelRequests = path.join(root, 'model-requests.jsonl')
+const releaseReview = [
+  { prompt: '整理支付服务的发布清单，按负责人和风险等级分组。', reply: '发布清单分为接口兼容、数据迁移、灰度监控和回滚演练四组。', inputTokens: 10_496 },
+  { prompt: '核对接口兼容性记录，找出会阻断旧版本客户端的变更。', reply: '先复核响应字段和重复提交行为，再由客户端负责人签字。', inputTokens: 14_848,
+    tool: { id: 'inspect_inventory', name: 'glob', input: { pattern: '*.txt' }, inputTokens: 13_312 } },
+  { prompt: '合并数据迁移的验收记录，标出需要二次核对的账单。', reply: '迁移验收应逐批核对账单数量、金额和重跑结果。', inputTokens: 25_088,
+    tool: { id: 'inspect_document', name: 'read', input: { file_path: 'untouched.txt' }, inputTokens: 23_040 } },
+  { prompt: '根据灰度监控清单制定告警阈值，标记需要暂停放量的条件。', reply: '按错误率、尾延迟和支付成功率设置暂停条件。', inputTokens: 29_184 },
+  { prompt: '汇总回滚演练结果和剩余风险，生成发布评审结论。', reply: '发布前仍需复核旧客户端兼容性，并确认回滚后的账单一致性。', inputTokens: 47_616 },
+]
+const migrationReview = { prompt: '整理文档迁移计划，列出需要保留的路径和跳转规则。', reply: '逐项登记原路径、目标路径与跳转验证结果。', inputTokens: 11_520 }
 const processes = []
 let browser
 
@@ -74,11 +86,20 @@ smoke: try {
     '---', 'name: powertools-smoke-skill', 'description: Initial fixture', 'custom-fields:', '  preserve: true', '---', '', 'Fixture body', '',
   ].join('\n'))
   await writeFile(path.join(imported, 'resource.txt'), 'keep this resource\n')
-  const services = start(path.join(repo, 'tests/fixtures/services.mjs'), ['0', modelRequests])
+  const fixtureEnv = contextOnly ? { DSH_FIXTURE_CONTEXT_TURNS: JSON.stringify([...releaseReview, migrationReview]) } : {}
+  const services = start(path.join(repo, 'tests/fixtures/services.mjs'), ['0', modelRequests], fixtureEnv)
   const servicePort = await until(() => services.output().match(/^\d+/)?.[0], 'fixture port')
   const env = { DSH_HOME: home, DSH_AGENTS_HOME: path.join(root, 'agents'), DEEPSEEK_API_KEY: 'powertools-fixture-only', POWERTOOLS_ISOLATED_TEST_KEY: 'powertools-fixture-only', DSH_TELEMETRY_DISABLED: '1' }
   const patch = path.join(root, 'model.yml')
-  const overrides = `- id: llm-deepseek\n  config:\n    baseURL: http://127.0.0.1:${servicePort}\n    apiKeyEnv: POWERTOOLS_ISOLATED_TEST_KEY\n    thinking: disabled\n- id: session-titles\n  disabled: true\n- id: workspace-controller\n  config:\n    documentsDirectory: ${JSON.stringify(documents)}\n`
+  const fixtureCatalog = contextOnly ? [
+    '    models:',
+    '      - id: deepseek-flash',
+    '        name: DeepSeek-V4.1-Flash',
+    '        contextWindow: 131072',
+    '        maxTokens: 4096',
+    '',
+  ].join('\n') : ''
+  const overrides = `- id: llm-deepseek\n  config:\n    baseURL: http://127.0.0.1:${servicePort}\n    apiKeyEnv: POWERTOOLS_ISOLATED_TEST_KEY\n    thinking: disabled\n${fixtureCatalog}- id: session-titles\n  disabled: true\n- id: workspace-controller\n  config:\n    documentsDirectory: ${JSON.stringify(documents)}\n`
   await writeFile(patch, overrides)
   assert.match(await command(['--version'], env), new RegExp(expectedVersion.replaceAll('.', '\\.')))
   const profile = desktop ? 'desktop' : 'web'
@@ -130,6 +151,761 @@ smoke: try {
     if (!screenDirectory) return
     await mkdir(screenDirectory, { recursive: true })
     await page.screenshot({ animations: 'disabled', path: path.join(screenDirectory, `${profile}-${expectedVersion}-${label}.png`) })
+  }
+  async function checkPair(left, right, stacked = false) {
+    const [a, b] = await Promise.all([left.boundingBox(), right.boundingBox()])
+    assert.ok(a && b, 'both paired cards are visible')
+    assert.ok(Math.abs(a.width - b.width) < 1, 'paired cards have equal widths')
+    if (stacked) {
+      assert.ok(Math.abs(a.x - b.x) < 1 && b.y >= a.y + a.height, 'paired cards stack at narrow widths')
+    } else {
+      assert.ok(Math.abs(a.y - b.y) < 1 && Math.abs(a.height - b.height) < 1 && b.x >= a.x + a.width, 'paired cards share the same desktop row')
+    }
+  }
+  async function distinctChartColors(marks, expected, pseudo = null) {
+    // Rasterize each value so oklch(), color-mix() and rgb() compare as one sRGB color.
+    const colors = await marks.evaluateAll((nodes, pseudo) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      return nodes.map(node => {
+        context.clearRect(0, 0, 1, 1)
+        context.fillStyle = getComputedStyle(node, pseudo).backgroundColor
+        context.fillRect(0, 0, 1, 1)
+        return [...context.getImageData(0, 0, 1, 1).data].join(',')
+      })
+    }, pseudo)
+    assert.equal(colors.length, expected)
+    assert.ok(colors.every(color => color !== '0,0,0,0'), 'every chart mark is painted')
+    assert.equal(new Set(colors).size, expected, `chart categories have distinct colors: ${colors.join(' | ')}`)
+    return colors
+  }
+  async function checkRingColors(chart, expected) {
+    const colors = await distinctChartColors(chart.locator('.dpt-share-dot'), expected)
+    const { marks, surface } = await chart.locator('.dpt-workspace-ring').evaluate(node => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      const paint = value => {
+        context.clearRect(0, 0, 1, 1)
+        context.fillStyle = value
+        context.fillRect(0, 0, 1, 1)
+        return [...context.getImageData(0, 0, 1, 1).data].join(',')
+      }
+      const gradient = getComputedStyle(node, '::before').backgroundImage
+      // A two-position stop serializes as two consecutive entries of the same color.
+      const marks = (gradient.match(/(?:rgba?|oklch|oklab|hsla?|color)\([^)]*\)/g) ?? []).map(paint)
+        .filter((color, index, all) => color !== all[index - 1])
+      let surface = null
+      for (let parent = node; parent && !surface; parent = parent.parentElement) {
+        const value = getComputedStyle(parent).backgroundColor
+        const painted = paint(value)
+        if (!painted.endsWith(',0')) surface = painted
+      }
+      return { marks, surface }
+    })
+    assert.ok(marks.length, 'ring paints its segments')
+    assert.deepEqual(marks, colors, 'ring and legend use the same colors in order')
+    assert.ok(surface, 'chart has an opaque background')
+    const luminance = rgba => rgba.split(',').slice(0, 3).map(value => Number(value) / 255)
+      .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+      .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0)
+    const background = luminance(surface)
+    for (const color of colors) {
+      const mark = luminance(color)
+      const contrast = (Math.max(mark, background) + .05) / (Math.min(mark, background) + .05)
+      // DSH's own chart tokens are pastel; each segment also carries its name, amount and share as text.
+      assert.ok(contrast >= 2, `${color} against ${surface} has ${contrast.toFixed(2)}:1 contrast`)
+    }
+  }
+  function viewPosition(panel) {
+    return panel.evaluate(node => {
+      const scroll = []
+      for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+        if (['auto', 'scroll'].includes(getComputedStyle(parent).overflowY)) scroll.push(parent.scrollTop)
+      }
+      return { document: performance.timeOrigin, url: location.href, scroll, windowScroll: scrollY, top: node.getBoundingClientRect().top }
+    })
+  }
+  async function checkLocalUpdate(panel, control, act, ...retained) {
+    await control.evaluate(node => {
+      node.scrollIntoView({ block: 'center', behavior: 'instant' })
+      node.focus({ preventScroll: true })
+    })
+    const before = await viewPosition(panel)
+    const nodes = await Promise.all(retained.map(locator => locator.elementHandle()))
+    const positions = await Promise.all(nodes.map(node => node.boundingBox()))
+    try {
+      await act()
+      assert.deepEqual(await viewPosition(panel), before, 'local update preserves the conversation viewport and document')
+      for (const [index, locator] of retained.entries()) {
+        assert.ok(await locator.evaluate((node, original) => node === original, nodes[index], { timeout: 2000 }), 'local update keeps the original DOM node')
+        assert.deepEqual(await nodes[index].boundingBox(), positions[index], 'local update preserves the layout of retained regions')
+      }
+    } finally {
+      await Promise.all(nodes.map(node => node.dispose()))
+    }
+  }
+  if (contextOnly) {
+    const tabs = page.locator('[data-conversation-tabs]')
+    const tab = tabs.getByRole('tab', { name: '上下文', exact: true })
+    const panel = page.getByRole('region', { name: '上下文', exact: true })
+    const occupancy = panel.getByRole('region', { name: '窗口占用', exact: true })
+    const composition = panel.getByRole('region', { name: '内容构成', exact: true })
+    const messageTokens = composition.locator('dt').filter({ hasText: /^对话消息$/ }).locator('+ dd')
+    const trend = panel.getByRole('region', { name: '请求占用趋势', exact: true })
+    const comparison = panel.getByRole('region', { name: '请求对比', exact: true })
+    const points = trend.getByRole('button', { name: /^请求\s*\d/ })
+    async function sendTurn({ prompt, reply }, records = '') {
+      await composer.fill(records ? `${prompt}\n${records}` : prompt)
+      await composer.press('Enter')
+      await page.getByText(reply, { exact: true }).last().waitFor({ timeout: 20_000 })
+    }
+    const overview = panel.getByRole('region', { name: '会话概况', exact: true })
+    const toolRanking = panel.getByRole('region', { name: '常用工具', exact: true })
+    const contextEvents = panel.getByRole('region', { name: '上下文事件', exact: true })
+    async function openUsage(expectedSummary) {
+      await tab.click()
+      await panel.getByRole('heading', { level: 2, name: '会话概况', exact: true }).waitFor()
+      assert.equal(await tab.getAttribute('aria-selected'), 'true')
+      const headings = await panel.getByRole('heading', { level: 2 }).allTextContents()
+      for (const heading of ['窗口占用', '内容构成', '请求占用趋势', '请求对比', '会话概况', '常用工具', '上下文事件']) {
+        assert.ok(headings.includes(heading), `context panel heading ${heading}`)
+      }
+      await messageTokens.waitFor()
+      assert.match(await messageTokens.innerText(), /\d/)
+      assert.deepEqual((await composition.locator('dt').allTextContents()).sort(), ['系统提示词', '工具定义', '对话消息'].sort())
+      assert.deepEqual(await overview.locator('dt').allTextContents(), Object.keys(expectedSummary))
+      assert.deepEqual(await overview.locator('dd').allInnerTexts(), Object.values(expectedSummary).map(String))
+      await toolRanking.waitFor()
+      await contextEvents.waitFor()
+      await comparison.waitFor()
+    }
+    const costs = panel.getByRole('region', { name: '当前会话累计', exact: true })
+    const tokens = costs.getByRole('region', { name: '累计 Token', exact: true })
+    const timing = costs.getByRole('region', { name: '累计耗时', exact: true })
+    async function checkContextColors() {
+      await distinctChartColors(composition.locator('.dpt-context-rank-track > span'), 3)
+      await distinctChartColors(contextEvents.locator('.dpt-context-event-counts .dpt-context-event-dot'), 4)
+      const [seriesColor] = await distinctChartColors(toolRanking.locator('.dpt-context-rank-track > span'), 2)
+      const seriesMarks = await panel.locator('.dpt-context-gauge circle[pathLength], .dpt-context-plot polyline, .dpt-context-dot').evaluateAll(nodes => {
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 1
+        const context = canvas.getContext('2d', { willReadFrequently: true })
+        return nodes.map(node => {
+          context.clearRect(0, 0, 1, 1)
+          context.fillStyle = node instanceof SVGElement ? getComputedStyle(node).stroke : getComputedStyle(node).backgroundColor
+          context.fillRect(0, 0, 1, 1)
+          return [...context.getImageData(0, 0, 1, 1).data].join(',')
+        })
+      })
+      assert.ok(seriesMarks.length >= 3 && seriesMarks.every(color => color === seriesColor), 'gauge, trend line and points use the chart palette')
+      await checkRingColors(tokens, 3)
+      const timingMarks = timing.locator('.dpt-share-dot')
+      const timingCount = await timingMarks.count()
+      assert.ok(timingCount > 1)
+      await checkRingColors(timing, timingCount)
+    }
+    async function checkCosts(requests, turns) {
+      await tokens.locator('.dpt-share-total').waitFor()
+      await tokens.locator('.dpt-context-cost-rate').getByText('50%', { exact: true }).waitFor()
+      const amounts = await tokens.locator('.dpt-share-amount[title$=" Token"]').evaluateAll(nodes => nodes.map(node => Number.parseInt(node.title.replaceAll(',', ''), 10)))
+      const input = requests.reduce((sum, record) => sum + record.inputTokens, 0)
+      assert.deepEqual(amounts.sort((a, b) => a - b), [requests.length * 256, input / 2, input / 2])
+      await timing.locator('.dpt-share-total').waitFor()
+      await timing.locator('.dpt-share-amount[title$=" ms"]').first().waitFor()
+      await costs.getByText(`已计时 ${turns}/${turns} 轮。`, { exact: true }).waitFor()
+    }
+    async function checkHistory(turns) {
+      await until(async () => await points.count() === turns.length, `${turns.length} provider-reported request samples`)
+      const labels = await points.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))
+      for (const [index, { inputTokens }] of turns.entries()) {
+        const formatted = inputTokens.toLocaleString('zh-CN')
+        assert.match(labels[index], new RegExp(`^请求\\s*${index + 1}\\b.*${formatted} Token$`))
+      }
+    }
+    const reportedRequests = releaseReview.flatMap(turn => turn.tool ? [turn.tool, turn] : [turn])
+    await sendTurn(releaseReview[0])
+    const sessionRows = page.locator('[data-row-key^="session:"]')
+    const firstKey = await sessionRows.first().getAttribute('data-row-key')
+    assert.ok(firstKey)
+    await openUsage({ '轮次': 1, '步骤': 1, '模型回复': 1, '工具调用': 0 })
+    await checkHistory(releaseReview.slice(0, 1))
+    await tabs.getByRole('tab', { name: '对话', exact: true }).click()
+    const batches = [['接口兼容', 90], ['数据迁移', 200], ['灰度监控', 75], ['回滚演练', 320]]
+    for (const [index, [topic, count]] of batches.entries()) {
+      const records = Array.from({ length: count }, (_, row) =>
+        `${topic}记录 ${row + 1}：核对第 ${row + 1} 批交易的请求、响应与账单明细。验收结果：${row % 7 ? '通过' : '等待复核'}。`)
+      await sendTurn(releaseReview[index + 1], records.join('\n'))
+    }
+    await openUsage({ '轮次': 5, '步骤': 7, '模型回复': 7, '工具调用': 2 })
+    await checkHistory(reportedRequests)
+    await comparison.getByText('47,616 Token', { exact: true }).waitFor()
+    await comparison.getByText('18,432 Token', { exact: true }).waitFor()
+    await comparison.getByText('29,184 Token → 47,616 Token', { exact: true }).waitFor()
+    const largestRequest = comparison.getByRole('button').filter({ hasText: '最大请求' })
+    const largestChange = comparison.getByRole('button').filter({ hasText: '变化最大' })
+    const secondLastPoint = points.nth((await points.count()) - 2)
+    const plot = trend.locator('.dpt-context-plot')
+    const costGrid = costs.locator('.dpt-context-cost-grid')
+    await checkCosts(reportedRequests, releaseReview.length)
+    const contextReads = []
+    const recordContextRead = request => {
+      if (request.method() === 'POST' && request.url().endsWith('/api/dsh-powertools')) {
+        const body = request.postDataJSON()
+        if (body?.feature === 'session-analysis' && body.action === 'costs') contextReads.push(body.action)
+      }
+    }
+    page.on('request', recordContextRead)
+    await checkLocalUpdate(panel, secondLastPoint, () => secondLastPoint.press('Enter'), panel, plot, costGrid)
+    assert.equal(await secondLastPoint.getAttribute('aria-pressed'), 'true')
+    assert.equal(await points.last().getAttribute('aria-pressed'), 'false')
+    await checkLocalUpdate(panel, largestRequest, () => largestRequest.press('Enter'), panel, plot, costGrid)
+    assert.equal(await largestRequest.getAttribute('aria-pressed'), 'true')
+    assert.equal(await points.last().getAttribute('aria-pressed'), 'true')
+    await secondLastPoint.press('Enter')
+    await checkLocalUpdate(panel, largestChange, () => largestChange.press('Enter'), panel, plot, costGrid)
+    assert.equal(await largestChange.getAttribute('aria-pressed'), 'true')
+    assert.equal(await points.last().getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(contextReads, [], 'choosing a request does not reload cumulative session costs')
+    const comparisonTiles = comparison.locator('.dpt-context-comparison-metrics > div')
+    async function checkComparisonGrid(columns) {
+      const tiles = await comparisonTiles.evaluateAll(nodes => nodes.map(node => {
+        const { x, y, width, height } = node.getBoundingClientRect()
+        return { x, y, width, height }
+      }))
+      assert.equal(tiles.length, 6)
+      for (const [index, tile] of tiles.entries()) {
+        const start = tiles[index - index % columns]
+        assert.ok(Math.abs(tile.y - start.y) < 1 && Math.abs(tile.height - start.height) < 1)
+        assert.ok(Math.abs(tile.x - tiles[index % columns].x) < 1 && Math.abs(tile.width - tiles[0].width) < 1)
+        if (index >= columns) assert.ok(tile.y >= tiles[index - columns].y + tiles[index - columns].height)
+      }
+    }
+    if (!desktop) {
+      await checkPair(trend, comparison)
+      await checkComparisonGrid(3)
+    }
+    assert.deepEqual(await toolRanking.locator('.dpt-context-tool-name').allInnerTexts(), ['glob', 'read'])
+    assert.deepEqual(await toolRanking.locator('li strong').allInnerTexts(), ['1 次调用', '1 次调用'])
+    const eventCounts = contextEvents.locator('.dpt-context-event-counts > span')
+    for (const [label, value] of [['压缩', '0'], ['剪枝', '0'], ['运行时上下文更新', '1'], ['模型切换', '0']]) {
+      assert.equal(await eventCounts.filter({ hasText: label }).locator('strong').innerText(), value)
+    }
+    const event = contextEvents.getByRole('listitem').filter({ hasText: '运行时上下文更新' })
+    assert.ok(Number.isFinite(Date.parse(await event.locator('time').getAttribute('datetime'))))
+    await checkCosts(reportedRequests, releaseReview.length)
+    await checkContextColors()
+    if (!desktop) {
+      await checkPair(occupancy, composition)
+      await checkPair(toolRanking, contextEvents)
+    }
+    const firstTokens = await messageTokens.innerText()
+    await occupancy.getByText('已用比例', { exact: true }).waitFor()
+    assert.equal(await occupancy.locator('dt').filter({ hasText: /^窗口容量$/ }).locator('+ dd').getAttribute('title'), '131,072 Token')
+    for (const index of [2, reportedRequests.length - 1]) {
+      await points.nth(index).focus()
+      await trend.getByText(`${reportedRequests[index].inputTokens.toLocaleString('zh-CN')} Token`, { exact: true }).waitFor()
+      assert.equal(await points.nth(index).getAttribute('aria-pressed'), String(index === reportedRequests.length - 1))
+    }
+    await points.last().press('Shift+Tab')
+    assert.ok(await points.nth(reportedRequests.length - 2).evaluate(node => document.activeElement === node))
+    await points.nth(reportedRequests.length - 2).press('Enter')
+    await trend.getByText('29,184 Token', { exact: true }).waitFor()
+    await page.keyboard.press('Tab')
+    await points.last().press('Enter')
+    await trend.getByText('47,616 Token', { exact: true }).waitFor()
+    await points.last().blur()
+    const scrollToTitle = () => panel.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }))
+    await scrollToTitle()
+    await screenshot('context-usage')
+    if (!desktop) {
+      const viewport = page.viewportSize()
+      if (screenDirectory) {
+        await page.setViewportSize({ width: 1440, height: 1900 })
+        await scrollToTitle()
+        await panel.screenshot({ animations: 'disabled', path: path.join(screenDirectory, `${profile}-${expectedVersion}-context-usage-full.png`) })
+        await page.setViewportSize(viewport)
+        await scrollToTitle()
+      }
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await until(() => page.locator('body').evaluate(node => node.hasAttribute('data-ds-dark-theme')), 'dark context charts')
+      await checkContextColors()
+      await screenshot('context-usage-dark')
+      const topGrid = costs.locator('.dpt-context-cost-grid')
+      await topGrid.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await screenshot('context-usage-dark-costs')
+      await scrollToTitle()
+      await page.emulateMedia({ colorScheme: 'light' })
+      await until(() => page.locator('body').evaluate(node => !node.hasAttribute('data-ds-dark-theme')), 'light context charts')
+      await page.setViewportSize({ width: 560, height: 800 })
+      const frame = page.locator('[data-sidebar-drawer]')
+      await frame.waitFor()
+      if (await frame.getAttribute('data-sidebar-collapsed') === null) {
+        await frame.locator('[data-sidebar-mask]').click({ position: { x: 500, y: 100 } })
+      }
+      await page.locator('[data-sidebar-drawer][data-sidebar-collapsed]').waitFor()
+      for (const width of [560, 375]) {
+        await page.setViewportSize({ width, height: 800 })
+        const fits = await panel.evaluate(node => {
+          const bounds = node.getBoundingClientRect()
+          return bounds.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth && node.scrollWidth <= node.clientWidth
+        })
+        assert.ok(fits, `context usage panel fits ${width}px viewport`)
+        await checkPair(occupancy, composition, true)
+        await checkPair(trend, comparison, true)
+        await checkComparisonGrid(width === 375 ? 2 : 3)
+        await checkPair(toolRanking, contextEvents, true)
+        if (width === 560) await screenshot('context-usage-narrow')
+      }
+      await trend.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await until(() => points.last().evaluate(node => {
+        const dot = node.querySelector('.dpt-context-dot').getBoundingClientRect()
+        return node.contains(document.elementFromPoint(dot.x + dot.width / 2, dot.y + dot.height / 2))
+      }), 'mobile request point is reachable above the composer')
+      const previousRequest = button('上一个请求', trend)
+      const nextRequest = button('下一个请求', trend)
+      await checkLocalUpdate(panel, previousRequest, () => previousRequest.press('Enter'), panel, plot, costGrid)
+      await trend.getByText('29,184 Token', { exact: true }).waitFor()
+      await checkLocalUpdate(panel, nextRequest, () => nextRequest.press('Enter'), panel, plot, costGrid)
+      await trend.getByText('47,616 Token', { exact: true }).waitFor()
+      assert.deepEqual(contextReads, [], 'the narrow chart stepper keeps cumulative session costs intact')
+      await page.mouse.move(0, 0)
+      await screenshot('context-usage-mobile-trend')
+      await comparison.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await screenshot('context-usage-mobile-comparison')
+      await event.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await until(() => event.evaluate(node => {
+        const { x, y, width, height } = node.getBoundingClientRect()
+        return node.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+      }), 'mobile context event is reachable above the composer')
+      await screenshot('context-usage-mobile-events')
+      await scrollToTitle()
+      await screenshot('context-usage-mobile')
+      await page.setViewportSize(viewport)
+      await frame.waitFor({ state: 'detached' })
+    }
+    const refreshCosts = button('刷新会话统计', costs)
+    const heldCosts = await page.evaluateHandle(() => {
+      const original = window.fetch
+      const gate = Promise.withResolvers()
+      window.fetch = async function (input, init) {
+        if (input === 'api/dsh-powertools' && init?.method === 'POST' && JSON.parse(init.body).action === 'costs') await gate.promise
+        return original.call(this, input, init)
+      }
+      return { release() { window.fetch = original; gate.resolve() } }
+    })
+    try {
+      await checkLocalUpdate(panel, refreshCosts, async () => {
+        await refreshCosts.press('Enter')
+        await until(async () => await costs.getAttribute('aria-busy') === 'true', 'local costs refresh is in progress')
+        assert.ok(await refreshCosts.evaluate(node => document.activeElement === node), 'refresh retains control focus while waiting')
+      }, panel, plot, costGrid, contextEvents)
+    } finally {
+      await heldCosts.evaluate(state => state.release())
+      await heldCosts.dispose()
+    }
+    await until(async () => await costs.getAttribute('aria-busy') === null, 'local costs refresh completed')
+    assert.deepEqual(contextReads, ['costs'])
+    page.off('request', recordContextRead)
+    const allBuckets = await page.evaluateHandle(() => {
+      const original = window.fetch
+      window.fetch = function (input, init) {
+        if (input === 'api/dsh-powertools' && init?.method === 'POST' && JSON.parse(init.body).action === 'costs') {
+          const amounts = [2400, 2000, 1600, 1400, 1000, 800, 600, 400]
+          const keys = ['uncachedInput', 'cacheRead', 'cacheWrite', 'unspecifiedInput', 'reasoningOutput', 'otherOutput', 'unspecifiedOutput', 'unattributed']
+          return Promise.resolve(Response.json({
+            tokenBreakdown: { totalTokens: amounts.reduce((sum, value) => sum + value, 0), buckets: Object.fromEntries(keys.map((key, index) => [key, amounts[index]])) },
+            timingBreakdown: { totalMs: 1000, toolMs: 175, modelMs: 675, otherMs: 150,
+              modelPhases: { otherMs: 225, reasoningMs: 180, textMs: 145, toolArgsMs: 125 } },
+          }))
+        }
+        return original.call(this, input, init)
+      }
+      return { restore: () => { window.fetch = original } }
+    })
+    try {
+      await refreshCosts.press('Enter')
+      await until(async () => await tokens.locator('.dpt-share-dot').count() === 8, 'all token categories rendered')
+      await checkRingColors(tokens, 8)
+      await checkRingColors(timing, 6)
+      if (!desktop) {
+        await costs.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await screenshot('chart-categories-light')
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await until(() => page.locator('body').evaluate(node => node.hasAttribute('data-ds-dark-theme')), 'dark chart palette')
+        await checkRingColors(tokens, 8)
+        await checkRingColors(timing, 6)
+        await screenshot('chart-categories-dark')
+        await page.emulateMedia({ colorScheme: 'light' })
+      }
+    } finally {
+      await allBuckets.evaluate(state => state.restore())
+      await allBuckets.dispose()
+    }
+    await page.getByText(/^(新会话|New [Ss]ession)$/).first().click()
+    await panel.waitFor({ state: 'hidden' })
+    await sendTurn(migrationReview)
+    await openUsage({ 轮次: 1, 步骤: 1, 模型回复: 1, 工具调用: 0 })
+    await checkHistory([migrationReview])
+    await checkCosts([migrationReview], 1)
+    assert.notEqual(await messageTokens.innerText(), firstTokens)
+    await page.locator(`[data-row-key="${firstKey}"]`).click()
+    await until(async () => await panel.isVisible() && await messageTokens.innerText() === firstTokens, 'restored context estimate for first session')
+    await checkHistory(reportedRequests)
+    await checkCosts(reportedRequests, releaseReview.length)
+    assert.deepEqual(pageErrors, [])
+    console.log(`PASS ${expectedVersion} native context charts, seven reported requests across five turns, two real tools, cumulative tokens and timed turns, narrow layouts and session switching`)
+    break smoke
+  }
+  if (teamOnly) {
+    // The panel warms its read in the background, so capture the session's team response whenever it lands.
+    const teamResponses = []
+    const captureTeamResponse = response => {
+      if (!response.url().endsWith('/api/dsh-powertools') || response.request().method() !== 'POST') return
+      if (response.request().postDataJSON()?.feature === 'agent-team') teamResponses.push(response)
+    }
+    page.on('response', captureTeamResponse)
+    await composer.fill('编队隔离测试基础会话')
+    await composer.press('Enter')
+    await page.getByText('隔离测试会话回复。', { exact: true }).last().waitFor({ timeout: 20_000 })
+    const tabs = page.locator('[data-conversation-tabs]')
+    const teamTab = tabs.getByRole('tab', { name: '编队', exact: true })
+    const contextTab = tabs.getByRole('tab', { name: '上下文', exact: true })
+    const contextPanel = page.getByRole('region', { name: '上下文', exact: true })
+    const teamRead = until(() => teamResponses[0], 'warm team read for the new session')
+    await teamTab.click()
+    const response = await teamRead
+    assert.equal(response.status(), 200)
+    const emptyTeam = await response.json()
+    const { sessionId } = response.request().postDataJSON()
+    assert.ok(sessionId)
+    assert.equal(emptyTeam.rootId, sessionId)
+    assert.deepEqual(emptyTeam.members.map(member => member.name), ['lead'])
+
+    const panel = page.getByRole('region', { name: '编队', exact: true })
+    const tree = panel.getByRole('region', { name: '成员关系', exact: true })
+    const detail = panel.getByRole('region', { name: '成员详情', exact: true })
+    const boardRegion = panel.getByRole('region', { name: '共享任务', exact: true })
+    const activityRegion = panel.getByRole('region', { name: '协作动态', exact: true })
+    const memberRows = tree.getByRole('list').getByRole('button')
+    const memberButton = name => memberRows.filter({ has: page.getByText(name, { exact: true }) })
+    const lead = memberButton('lead')
+    await lead.waitFor()
+    assert.equal(await memberRows.count(), 1)
+    assert.equal(await lead.getAttribute('aria-pressed'), 'true')
+    assert.equal(await boardRegion.count(), 0)
+    assert.equal(await activityRegion.count(), 0)
+    if (!desktop) await checkPair(tree, detail)
+    await screenshot('team-empty')
+
+    const memberIds = { analyst: 'smoke-team-analyst', writer: 'smoke-team-writer', checker: 'smoke-team-checker' }
+    const members = [
+      { ...emptyTeam.members[0], description: '编队协调', turns: 4, tokens: 1200, events: 4, model: 'deepseek-v4' },
+      { id: memberIds.analyst, parentId: sessionId, depth: 1, role: 'subagent', name: 'researcher', description: '风险审查', title: null, status: 'running', canOpen: true, turns: 3, tokens: 860, events: 2, model: 'deepseek-v4' },
+      { id: memberIds.writer, parentId: sessionId, depth: 1, role: 'subagent', name: 'writer', description: '发布文档', title: null, status: 'inactive', canOpen: true, turns: 2, tokens: 640, events: 2, model: 'deepseek-chat' },
+      { id: memberIds.checker, parentId: memberIds.analyst, depth: 2, role: 'subagent', name: 'researcher/checker', description: '接口核对', title: null, status: 'running', canOpen: true, turns: 2, tokens: 520, events: 2, model: 'deepseek-v4' },
+    ]
+    const activity = {
+      counts: { message: 2, report: 2, delegation: 1 }, total: 5, truncated: false, partial: false,
+      events: [
+        { id: 'event-5', sourceId: memberIds.analyst, seq: 5, kind: 'report', time: '2026-01-01T10:05:00.000Z', fromId: memberIds.analyst, toId: sessionId, summary: '风险审查已完成', model: 'deepseek-v4', steps: 3 },
+        { id: 'event-4', sourceId: sessionId, seq: 4, kind: 'delegation', time: '2026-01-01T10:04:00.000Z', fromId: sessionId, toId: memberIds.checker, summary: '委派接口核对', model: 'deepseek-v4', steps: 1 },
+        { id: 'event-3', sourceId: memberIds.writer, seq: 3, kind: 'message', time: '2026-01-01T10:03:00.000Z', fromId: memberIds.writer, toId: sessionId, summary: '发布文档已更新', model: 'deepseek-chat', steps: 2 },
+        { id: 'event-2', sourceId: memberIds.checker, seq: 2, kind: 'report', time: '2026-01-01T10:02:00.000Z', fromId: memberIds.checker, toId: memberIds.analyst, summary: '接口核对发现一项风险', model: 'deepseek-v4', steps: 2 },
+        { id: 'event-1', sourceId: sessionId, seq: 1, kind: 'message', time: '2026-01-01T10:01:00.000Z', fromId: sessionId, toId: memberIds.writer, summary: '请补充发布说明', model: 'deepseek-v4', steps: 1 },
+      ],
+    }
+    const board = { enabled: true, partial: false, tasks: [
+      { id: 'task-review', subject: 'Review API compatibility', status: 'in_progress', ownerId: memberIds.analyst, ready: true },
+      { id: 'task-docs', subject: 'Update release notes', status: 'pending', ownerId: memberIds.writer, ready: false },
+      { id: 'task-archive', subject: 'Archive evidence', status: 'completed', ownerId: memberIds.checker, ready: true },
+    ] }
+    const teamFixture = { rootId: sessionId, partial: false, members, board, activity }
+    const details = Object.fromEntries(activity.events.map(event => [`${event.sourceId}:${event.seq}`, {
+      text: `${event.summary}。已记录来源会话和参与成员。`, truncated: false,
+    }]))
+    // The real host has already served the empty team. Substitute only this session's team reads.
+    const intercepted = await page.evaluateHandle(({ team, details }) => {
+      const original = window.fetch
+      const reads = { get: 0, event: 0 }
+      let pending, signal, failure
+      const now = Date.now
+      window.fetch = async function (input, init) {
+        if (input === 'api/dsh-powertools' && init?.method === 'POST') {
+          const { feature, action, sessionId, sourceId, seq } = JSON.parse(init.body)
+          if (feature === 'agent-team' && sessionId === team.rootId) {
+            const value = action === 'get' ? team : action === 'event' ? details[`${sourceId}:${seq}`] : undefined
+            if (value) {
+              reads[action]++
+              if (action === 'get') {
+                signal = init.signal
+                if (pending) await pending.promise
+                if (failure) return Response.json({ error: failure }, { status: 502 })
+              }
+              return Response.json(value)
+            }
+          }
+        }
+        return original.call(this, input, init)
+      }
+      const release = () => { pending?.resolve(); pending = undefined }
+      return {
+        reads, hold: () => { pending = Promise.withResolvers() }, release,
+        aborted: () => signal?.aborted, fail: message => { failure = message },
+        renameTask: subject => { team.board.tasks[0].subject = subject },
+        ageSnapshot: () => { Date.now = () => now() + 30_000 },
+        restore: () => { release(); window.fetch = original; Date.now = now },
+      }
+    }, { team: teamFixture, details })
+    try {
+      await button('刷新编队', panel).click()
+      await until(async () => await memberRows.count() === members.length, 'populated agent team members')
+      const firstTeamReads = await intercepted.evaluate(state => state.reads)
+      await contextTab.click()
+      await contextPanel.waitFor()
+      await teamTab.click()
+      assert.equal(await memberRows.count(), members.length)
+      assert.deepEqual(await intercepted.evaluate(state => state.reads), firstTeamReads, 'returning to team reuses its session snapshot')
+      assert.equal(await lead.getAttribute('aria-pressed'), 'true')
+      const researcher = memberButton('researcher')
+      const checker = memberButton('researcher/checker')
+      const runningOnly = tree.getByRole('button', { name: /^仅运行中/ })
+      const memberList = tree.getByRole('list')
+      const initialReads = await intercepted.evaluate(state => state.reads)
+      await checkLocalUpdate(panel, runningOnly, () => runningOnly.press('Enter'), panel, memberList, detail, activityRegion, boardRegion)
+      assert.equal(await runningOnly.getAttribute('aria-pressed'), 'true')
+      assert.equal(await memberRows.count(), 2)
+      await detail.getByText('lead', { exact: true }).waitFor()
+      await researcher.getByText('运行中', { exact: true }).waitFor()
+      await checker.getByText('运行中', { exact: true }).waitFor()
+      await runningOnly.press('Enter')
+
+      const search = tree.getByRole('searchbox', { name: '查找成员' })
+      await checkLocalUpdate(panel, search, () => search.fill('接口核对'), panel, memberList, detail, activityRegion, boardRegion)
+      await checker.waitFor()
+      assert.equal(await memberRows.count(), 1)
+      await checkLocalUpdate(panel, search, () => search.fill('no-match-agent'), panel, memberList, detail, activityRegion, boardRegion)
+      assert.equal(await memberRows.count(), 0)
+      assert.ok(await search.evaluate(node => document.activeElement === node))
+      await search.clear()
+      assert.deepEqual(await intercepted.evaluate(state => state.reads), initialReads, 'member filtering does not fetch team data or event detail')
+      await checker.click()
+      assert.equal(await checker.getAttribute('aria-pressed'), 'true')
+      const fact = label => detail.getByText(label, { exact: true }).locator('+ dd')
+      assert.equal(await fact('上级 Agent').innerText(), 'researcher')
+      assert.equal(await fact('负责的任务').innerText(), 'Archive evidence')
+      assert.equal(await fact('参与协作').innerText(), '2')
+      assert.equal(await fact('最近使用模型').innerText(), 'deepseek-v4')
+
+      await boardRegion.waitFor()
+      for (const task of board.tasks) await boardRegion.getByRole('listitem').filter({ hasText: task.subject }).waitFor()
+      const blocked = boardRegion.getByRole('listitem').filter({ hasText: 'Update release notes' })
+      await blocked.getByText(/发布文档.*依赖未就绪/).waitFor()
+
+      const eventDetail = panel.getByRole('region', { name: '事件详情', exact: true })
+      const usage = panel.getByRole('region', { name: '成员 Token 分布', exact: true })
+      async function checkTeamColors() {
+        const colors = await distinctChartColors(usage.locator('.dpt-team-meter > span'), members.length)
+        assert.deepEqual(await distinctChartColors(usage.locator('dt'), members.length, '::before'), colors)
+        const names = await usage.locator('dt').allTextContents()
+        for (const [index, name] of names.entries()) {
+          const [barColor] = await distinctChartColors(memberButton(name).locator('.dpt-context-rank-track > span'), 1)
+          assert.equal(barColor, colors[index], 'member bar and distribution use the same color')
+        }
+        const overview = panel.getByRole('region', { name: '编队概况', exact: true })
+        const statusColors = await distinctChartColors(overview.locator('.dpt-team-meter > span'), 2)
+        assert.deepEqual(await distinctChartColors(overview.locator('.dpt-team-status'), 2, '::before'), statusColors)
+        const eventColors = await activityRegion.locator('.dpt-team-event-route .dpt-team-status').evaluateAll(nodes =>
+          nodes.map(node => getComputedStyle(node, '::before').backgroundColor))
+        assert.equal(new Set(eventColors).size, 3)
+        assert.equal(eventColors[0], eventColors[3])
+        assert.equal(eventColors[2], eventColors[4])
+      }
+      const eventRows = activityRegion.getByRole('list').getByRole('button')
+      const eventButton = event => eventRows.filter({ hasText: event.summary })
+      const category = label => activityRegion.getByRole('button', { name: new RegExp(`^${label}\\s*\\d+$`) })
+      const [latest, delegation, update, risk, requestNotes] = activity.events
+      async function checkEvents(expected) {
+        assert.deepEqual(await eventRows.locator('time').evaluateAll(nodes => nodes.map(node => node.dateTime)), expected.map(event => event.time))
+      }
+      await activityRegion.waitFor()
+      for (const [label, count] of [['全部', 5], ['消息', 2], ['回报', 2], ['委派', 1]]) {
+        assert.match(await category(label).innerText(), new RegExp(`^${label}\\s*${count}$`))
+      }
+      await checkEvents(activity.events)
+      await checkTeamColors()
+      assert.equal(await eventDetail.count(), 0)
+      await eventButton(latest).press('Enter')
+      assert.equal(await eventButton(latest).getAttribute('aria-pressed'), 'true')
+      await eventDetail.getByText('发送方', { exact: true }).waitFor()
+      await eventDetail.getByText('接收方', { exact: true }).waitFor()
+      await eventDetail.getByText(details[`${latest.sourceId}:${latest.seq}`].text, { exact: true }).waitFor()
+      const eventList = activityRegion.getByRole('list')
+      const filterMember = button('只看此成员 · 风险审查', eventDetail)
+      const clearMember = button('清除成员筛选', activityRegion)
+      const retained = [panel, eventList, eventDetail, detail, usage, boardRegion]
+      const openEventReads = await intercepted.evaluate(state => state.reads)
+      await checkLocalUpdate(panel, filterMember, () => filterMember.press('Enter'), ...retained)
+      await clearMember.waitFor()
+      await checkEvents([latest, risk])
+      await checkLocalUpdate(panel, category('消息'), () => category('消息').press('Enter'), ...retained)
+      await checkEvents([])
+      await checkLocalUpdate(panel, clearMember, () => clearMember.press('Enter'), ...retained)
+      assert.equal(await category('消息').getAttribute('aria-pressed'), 'true')
+      assert.ok(await category('消息').evaluate(node => document.activeElement === node))
+      await checkEvents([update, requestNotes])
+      await checkLocalUpdate(panel, category('委派'), () => category('委派').press('Enter'), ...retained)
+      await checkEvents([delegation])
+      await checkLocalUpdate(panel, category('全部'), () => category('全部').press('Enter'), ...retained)
+      await checkEvents(activity.events)
+      assert.deepEqual(await intercepted.evaluate(state => state.reads), openEventReads, 'activity filtering keeps details without refetching')
+      await button('关闭', eventDetail).press('Enter')
+      assert.equal(await eventDetail.count(), 0)
+
+      if (!desktop) {
+        async function checkTeamRows(rightCard) {
+          await checkPair(tree, activityRegion)
+          const [a, b, c, d, e] = await Promise.all([tree, activityRegion, detail, rightCard, boardRegion].map(region => region.boundingBox()))
+          assert.ok(Math.abs(c.x - a.x) < 1 && Math.abs(d.x - b.x) < 1 && Math.abs(c.width - d.width) < 1)
+          assert.ok(Math.abs(c.y - d.y) < 1 && c.y >= a.y + a.height, 'both lower cards start on the second grid row')
+          assert.ok(Math.abs(e.x - a.x) < 1 && Math.abs(e.x + e.width - (b.x + b.width)) < 1 && e.y >= Math.max(c.y + c.height, d.y + d.height),
+            'shared tasks span the grid below both columns')
+        }
+        await checkTeamRows(usage)
+        const [treeTools, activityTools] = await Promise.all([runningOnly.boundingBox(), category('全部').boundingBox()])
+        assert.ok(Math.abs(treeTools.y - activityTools.y) < 1 && Math.abs(treeTools.height - activityTools.height) < 1,
+          'member and event filters share a control baseline')
+        const viewport = page.viewportSize()
+        await panel.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }))
+        await screenshot('team-populated')
+        if (screenDirectory) {
+          await page.setViewportSize({ width: 1280, height: 1600 })
+          await panel.screenshot({ animations: 'disabled', path: path.join(screenDirectory, `${profile}-${expectedVersion}-team-grid.png`) })
+          await page.setViewportSize(viewport)
+        }
+        await boardRegion.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await screenshot('team-populated-board')
+        await eventButton(latest).click()
+        await eventDetail.getByText(details[`${latest.sourceId}:${latest.seq}`].text, { exact: true }).waitFor()
+        await checkTeamRows(eventDetail)
+        assert.ok(await eventDetail.evaluate(node => document.activeElement === node))
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await until(() => page.locator('body').evaluate(node => node.hasAttribute('data-ds-dark-theme')), 'dark populated team')
+        await checkTeamColors()
+        await eventDetail.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await screenshot('team-populated-dark')
+
+        await page.setViewportSize({ width: 560, height: 800 })
+        const frame = page.locator('[data-sidebar-drawer]')
+        await frame.waitFor()
+        if (await frame.getAttribute('data-sidebar-collapsed') === null) {
+          await frame.locator('[data-sidebar-mask]').click({ position: { x: 500, y: 100 } })
+        }
+        await page.locator('[data-sidebar-drawer][data-sidebar-collapsed]').waitFor()
+        for (const width of [560, 375]) {
+          await page.setViewportSize({ width, height: 800 })
+          const regions = [tree, detail, activityRegion, eventDetail, usage, boardRegion]
+          for (const [index, region] of regions.entries()) {
+            assert.ok(await region.evaluate(node => node.scrollWidth <= node.clientWidth + 1), `horizontal overflow at ${width}px in ${region}`)
+            if (index > 0) await checkPair(regions[index - 1], region, true)
+          }
+        }
+        await checker.click()
+        assert.ok(await detail.evaluate(node => document.activeElement === node))
+        const [detailTitleBox, composerBox] = await Promise.all([detail.getByRole('heading').boundingBox(), page.locator('[data-composer-card]').boundingBox()])
+        assert.ok(detailTitleBox.y + detailTitleBox.height <= composerBox.y, 'focused member detail is above the composer')
+        const mobileReads = await intercepted.evaluate(state => state.reads.event)
+        await checkLocalUpdate(panel, filterMember, () => filterMember.press('Enter'), ...retained)
+        await checkEvents([latest, risk])
+        await activityRegion.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }))
+        await screenshot('team-populated-mobile-375')
+        await checkLocalUpdate(panel, clearMember, () => clearMember.press('Enter'), ...retained)
+        await checkEvents(activity.events)
+        assert.equal(await intercepted.evaluate(state => state.reads.event), mobileReads, 'narrow activity filtering preserves the loaded event')
+        await page.setViewportSize(viewport)
+      }
+      const refreshTeam = button('刷新编队', panel)
+      await eventButton(latest).press('Enter')
+      const latestText = eventDetail.getByText(details[`${latest.sourceId}:${latest.seq}`].text, { exact: true })
+      await latestText.waitFor()
+      await checker.press('Enter')
+      await runningOnly.press('Enter')
+      await search.fill('接口核对')
+      await filterMember.press('Enter')
+      await category('回报').press('Enter')
+      await composer.fill('切换标签时保留的草稿')
+      await boardRegion.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      const beforeSwitch = await viewPosition(panel)
+      const composerNode = await composer.elementHandle()
+      const readsBeforeSwitch = await intercepted.evaluate(state => state.reads)
+      await contextTab.click()
+      await contextPanel.waitFor()
+      await panel.waitFor({ state: 'detached' })
+      await intercepted.evaluate(state => { state.hold(); state.ageSnapshot() })
+      await teamTab.click()
+      await until(() => refreshTeam.getAttribute('aria-busy'), 'stale team refresh is pending')
+      assert.equal(await panel.getByText('正在读取编队…', { exact: true }).count(), 0)
+      assert.deepEqual(await viewPosition(panel), beforeSwitch, 'team reentry restores its conversation scroll position')
+      assert.ok(await composer.evaluate((node, original) => node === original, composerNode))
+      await composerNode.dispose()
+      assert.equal(await composer.innerText(), '切换标签时保留的草稿')
+      assert.ok(await teamTab.evaluate(node => document.activeElement === node), 'restoring details does not steal tab focus')
+      async function checkRestoredTeam() {
+        assert.equal(await search.inputValue(), '接口核对')
+        assert.equal(await runningOnly.getAttribute('aria-pressed'), 'true')
+        assert.equal(await checker.getAttribute('aria-pressed'), 'true')
+        assert.equal(await category('回报').getAttribute('aria-pressed'), 'true')
+        assert.equal(await clearMember.count(), 1)
+        await checkEvents([latest, risk])
+        assert.equal(await latestText.count(), 1)
+        assert.ok(await boardRegion.isVisible())
+      }
+      await checkRestoredTeam()
+      assert.deepEqual(await intercepted.evaluate(state => state.reads), { ...readsBeforeSwitch, get: readsBeforeSwitch.get + 1 })
+      await intercepted.evaluate(state => { state.renameTask('Review latest API compatibility'); state.release() })
+      await boardRegion.getByRole('listitem').filter({ hasText: 'Review latest API compatibility' }).waitFor()
+      await checkRestoredTeam()
+
+      await intercepted.evaluate(state => { state.fail('模拟编队刷新失败'); state.hold() })
+      await checkLocalUpdate(panel, refreshTeam, async () => {
+        await refreshTeam.press('Enter')
+        await until(() => refreshTeam.getAttribute('aria-busy'), 'team refresh is pending')
+        assert.ok(await refreshTeam.evaluate(node => document.activeElement === node))
+        await intercepted.evaluate(state => state.release())
+        await panel.getByRole('alert').filter({ hasText: '模拟编队刷新失败' }).waitFor()
+      }, ...retained)
+      await checkRestoredTeam()
+      await intercepted.evaluate(state => state.fail(undefined))
+      await refreshTeam.press('Enter')
+      await panel.getByText('模拟编队刷新失败', { exact: true }).waitFor({ state: 'detached' })
+
+      await composer.fill('')
+      await intercepted.evaluate(state => state.hold())
+      await refreshTeam.press('Enter')
+      await until(() => refreshTeam.getAttribute('aria-busy'), 'team refresh pending before leaving the session')
+      await page.getByText(/^(新会话|New [Ss]ession)$/).first().click()
+      await panel.waitFor({ state: 'detached' })
+      assert.ok(await intercepted.evaluate(state => state.aborted()), 'leaving the team aborts its in-flight request')
+      await intercepted.evaluate(state => state.release())
+      await composer.fill('另一独立编队会话')
+      await composer.press('Enter')
+      await page.getByText('隔离测试会话回复。', { exact: true }).last().waitFor({ timeout: 20_000 })
+      await teamTab.click()
+      await lead.waitFor()
+      assert.equal(await memberRows.count(), 1)
+      assert.equal(await search.count(), 0)
+      assert.equal(await activityRegion.count(), 0)
+      assert.equal(await eventDetail.count(), 0)
+      assert.equal(await boardRegion.count(), 0)
+      assert.deepEqual(pageErrors, [])
+      console.log(`PASS ${expectedVersion} native team layouts, local filters, restored tab state, in-place refresh and session isolation`)
+    } finally {
+      page.off('response', captureTeamResponse)
+      await intercepted.evaluate(state => state.restore())
+      await intercepted.dispose()
+    }
+    break smoke
   }
   if (!enhanceOnly) {
     let updateChecks = 0
@@ -188,7 +964,7 @@ smoke: try {
   }, { feature, payload })
   assert.deepEqual((await api('capabilities')).value, {
     version: manifest.version, profilePath: path.join(home, 'profiles', profile, 'cordis.patch.yml'),
-    sessionDelete: true, sessionSearch: true, sessionAnalysis: true, environment: true, mcp: true, credentials: true, skills: true, instructions: true, jobs: true, schedule: true, enhance: true,
+    sessionDelete: true, sessionSearch: true, sessionAnalysis: true, environment: true, mcp: true, credentials: true, skills: true, instructions: true, jobs: true, schedule: true, enhance: true, agentTeam: true,
   })
   if (skillDiffOnly) {
     const catalog = path.join(home, 'profiles', profile, 'powertools-skill-repositories')
@@ -604,8 +1380,7 @@ smoke: try {
     await button('刷新概览', activePanel).click()
     await legendItems.filter({ hasText: '研发' }).waitFor()
     const legend = await legendItems.allInnerTexts()
-    const gradient = await ring.evaluate(node => getComputedStyle(node, '::before').backgroundImage)
-    assert.match(gradient, /conic-gradient\(/)
+    await checkRingColors(distribution, 5)
     const expectedLegend = [['研发', 500.6, 40], ['测试', 312.88, 25], ['设计', 187.73, 15], ['产品', 125.15, 10], ['其他', 125.15, 10]]
     assert.equal(legend.length, expectedLegend.length)
     for (const [index, [label, thousands, percent]] of expectedLegend.entries()) {

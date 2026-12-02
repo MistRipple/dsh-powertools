@@ -3,7 +3,9 @@ import { mcpAction, mcpList } from './lib/mcp.js'
 import { skillOperations } from './lib/skills.js'
 import { enhanceDraft } from './lib/enhance.js'
 import { readEnhanceContext } from './lib/enhance-history.js'
+import { contextHistoryProjection } from './lib/context-history.js'
 import { sessionOperations } from './lib/sessions.js'
+import { agentTeamOperations, memberUsageProjection, teamActivityProjection } from './lib/agent-team.js'
 import { workspaceOperations } from './lib/workspaces.js'
 import { credentialOperations } from './lib/credentials.js'
 import { jobOperations, scheduleOperations } from './lib/tasks.js'
@@ -40,9 +42,15 @@ export function apply(ctx) {
       return () => handlers.delete(group)
     }, `dsh-powertools ${group}`))
   }
+  ctx.inject(['sessionProjections'], async child => {
+    await child.sessionProjections.register(contextHistoryProjection)
+    await child.sessionProjections.register(memberUsageProjection)
+    await child.sessionProjections.register(teamActivityProjection)
+  })
   feature('sessions', ['sessionPersistence', 'sessions', 'agents', 'workspaceRegistry', 'profileContext'], sessionOperations)
   feature('workspaces', ['sessionPersistence', 'sessions', 'workspaceRegistry'], workspaceOperations)
   feature('session-analysis', ['sessionQuery', 'workspaceRegistry'], sessionAnalyticsOperations)
+  feature('agent-team', ['sessionQuery', 'sessions', 'sessionProjections', 'agents'], agentTeamOperations)
   feature('environment', ['agentPresets', 'sessionPersistence', 'workspaceRegistry', 'sessions', 'agents'], environmentOperations)
   feature('mcp', ['mcpManager', 'settings'], child => (body, signal) => body.action === 'list'
     ? mcpList(child.mcpManager, child.settings)
@@ -72,6 +80,7 @@ export function apply(ctx) {
           sessionDelete: handlers.has('sessions'),
           sessionSearch: Boolean(ctx.get('sessionQuery')),
           sessionAnalysis: handlers.has('session-analysis'), environment: handlers.has('environment'),
+          agentTeam: handlers.has('agent-team'),
           mcp: handlers.has('mcp'), credentials: handlers.has('credentials'),
           skills: handlers.has('skills'), instructions: handlers.has('instructions'),
           jobs: handlers.has('jobs'), schedule: handlers.has('schedule'),

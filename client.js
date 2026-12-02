@@ -8,6 +8,49 @@ window.__ModuleLoader__.load({
     const SESSION_LOCALE = `${PANEL}.sessions`
     const sessionLocales = {
       en: {
+        teamActivity: 'Collaboration activity', teamActivityDetail: 'Event details', teamAll: 'All', teamMessage: 'Message', teamReport: 'Report', teamDelegation: 'Delegation',
+        teamFrom: 'Sender', teamTo: 'Recipient', teamFilterMember: 'Only this member', teamClearMember: 'Clear member filter', teamRunningOnly: 'Running only',
+        teamEventCoverage: '{shown} shown · {total} recorded', teamEventPartial: 'Some collaboration logs are unavailable.', teamNoEvents: 'No matching events in the records shown.',
+        teamEventLoading: 'Loading event…', teamEventExcerpt: 'Excerpt', teamEventNoText: 'This event has no recorded text.', teamEventSource: 'Open source conversation',
+        teamEventStep: '{count} steps', teamEventCount: '{count} events', teamMemberEvents: 'Participation', teamLastModel: 'Last model', teamSteps: 'Steps',
+        teamUsage: 'Token usage by member', teamUsageNoData: 'No verifiable member token usage yet.', teamCoverage: '{known} of {total} members reported · {tokens} tokens', teamOthers: 'Other members',
+        teamTab: 'Agent team', teamOverview: 'Team overview', teamTree: 'Member hierarchy', teamDetail: 'Member details', teamTasks: 'Shared tasks',
+        teamMembers: 'Members', teamLevels: 'Levels', teamStatus: 'Member status', teamRunning: 'Running', teamInactive: 'Inactive', teamUnknown: 'Unknown',
+        teamUnavailable: 'Unavailable', teamCorrupt: 'Invalid record', teamUnsupported: 'Unsupported', teamLead: 'Lead agent', teamChild: 'Subagent', teamCurrent: 'This session',
+        teamTitle: 'Conversation', teamParent: 'Parent agent', teamChildren: 'Direct reports', teamRole: 'Role', teamOpen: 'Open conversation', teamRefresh: 'Refresh team', teamLoad: 'Loading team…',
+        teamEmpty: 'This agent has no recorded subagents yet.', teamPartial: 'Some team records are unavailable. Counts reflect the members shown.', teamPartialTop: 'Parent record unavailable',
+        teamSearch: 'Find a member', teamNoMatch: 'No members match this search.', teamDescription: 'Assignment', teamAssigned: 'Assigned tasks',
+        teamPending: 'Pending', teamInProgress: 'In progress', teamCompleted: 'Completed', teamUnassigned: 'Unassigned', teamBoardPartial: 'Some shared tasks could not be loaded.', teamTaskEmpty: 'No shared tasks yet.', teamBlocked: 'Blocked',
+        contextCostsTitle: 'Session totals', contextCostsSubtitle: 'Usage across requests and time across measured turns',
+        contextCostTokenTitle: 'Total tokens', contextCostTimeTitle: 'Total time',
+        contextCostTokenComposition: 'Token breakdown', contextCostTimeComposition: 'Time breakdown',
+        contextCostTimeUnit: 'turn time', contextCostRefresh: 'Refresh session statistics',
+        contextCostLoading: 'Loading session statistics…', contextCostRefreshing: 'Updating session statistics…',
+        contextCostReadFailed: 'Could not load session statistics.', contextCostUncachedInput: 'Uncached input',
+        contextCostCacheRead: 'Cache reads', contextCostCacheWrite: 'Cache writes',
+        contextCostUnspecifiedInput: 'Unspecified input', contextCostReasoningOutput: 'Reasoning output',
+        contextCostOtherOutput: 'Other output', contextCostUnspecifiedOutput: 'Unspecified output',
+        contextCostUnattributed: 'Unattributed', contextCostToolTime: 'Tool execution',
+        contextCostModelTime: 'Model response', contextCostModelOtherTime: 'Other model time',
+        contextCostReasoningTime: 'Reasoning stream', contextCostTextTime: 'Reply stream',
+        contextCostToolArgsTime: 'Tool argument stream', contextCostOtherTime: 'Other turn time',
+        contextCostCacheHitRate: 'Input cache hit rate', contextCostCoverageLimit: 'Totals cover the first 5,000 events belonging to this session.',
+        contextCostMissingTokenTotals: '{count} requests lack a verifiable total.', contextCostTimedCoverage: 'Measured {timed} of {total} turns.',
+        contextCostMissingStreamTimes: 'Stream phase timings unavailable. Model time is shown as a whole.', contextCostNoTiming: 'No complete turn timings yet.',
+        contextCostZeroTokens: 'Recorded usage is zero.', contextCostNoTokenTotal: 'No verifiable token total yet.',
+        insightsOverview: 'Session overview', insightsTurns: 'Turns', insightsSteps: 'Steps', insightsReplies: 'Model replies', insightsCalls: 'Tool calls',
+        insightsTools: 'Top tools', insightsToolCount: '{count} calls', insightsToolsEmpty: 'This conversation has no tool calls yet.',
+        insightsEvents: 'Context events', insightsEventsEmpty: 'No context changes recorded yet.',
+        insightsRecent: 'Latest {count} events', insightsModel: 'Model switch notice', insightsCompact: 'Compaction', insightsPrune: 'Pruning', insightsInject: 'Runtime context update',
+        insightsToolsScope: 'Top {count} · {total} total calls', insightsUnavailable: 'Session statistics unavailable.',
+        contextTab: 'Context usage', contextEstimate: 'Next request · estimated', contextReported: 'Last reported prompt',
+        contextWindow: 'Window usage', contextRemaining: 'Available', contextLimit: 'Window capacity', contextUnknownLimit: 'Window size unavailable',
+        contextUsed: 'of window used', contextExcess: 'Over capacity', contextEmpty: 'No prompt size has been recorded for this conversation yet.',
+        contextHistory: 'Request usage trend', contextHistoryInfo: 'Provider-reported input · recent requests', contextRequest: 'Request {n}', contextTurn: 'Turn {n}',
+        contextComparison: 'Request comparison', contextComparisonInfo: 'Latest {count} requests · input tokens', contextLatestValue: 'Latest reported', contextMinimum: 'Minimum', contextMaximum: 'Peak', contextAverage: 'Average', contextVariation: 'Peak minus minimum', contextCoverage: 'Reports', contextReportedCount: '{reported}/{total}', contextLargest: 'Largest request', contextLargestChange: 'Largest adjacent change', contextChangeBetween: '{from} → {to}', contextNoComparison: 'No reported input readings yet.', contextNoChange: 'No adjacent reported readings to compare.', contextSelectRequest: 'View {request}',
+        contextLatest: 'Latest', contextPrevious: 'Previous request', contextNext: 'Next request', contextHistoryEmpty: 'The chart appears when a request reports input usage.', contextSingle: 'One reading so far. The next will show the change.', contextMissingSample: 'No reading',
+        contextComposition: 'Composition', contextPartsTotal: 'Shares of the three estimates · ≈{count} tokens in total', contextSystem: 'System prompt', contextTools: 'Tool definitions', contextMessages: 'Conversation messages',
+        contextShare: 'Share of estimated total', contextEstimatedTokens: 'Est. tokens', contextNoParts: 'No composition estimate is available yet.',
         defaultWorkspace: 'Default workspace', ungrouped: 'Ungrouped', untitled: 'Untitled session', sessionId: 'Session ID',
         workspaceUnregistered: 'Workspace unregistered', workspaceMissing: 'No registered workspace matches the working directory.',
         workspaceReadd: 'Re-add original workspace', workspaceReadded: 'Workspace added: {title}',
@@ -38,6 +81,49 @@ window.__ModuleLoader__.load({
         refreshFailed: 'Session moved to the recovery folder. Reopen the app to refresh the list.',
       },
       zh: {
+        teamActivity: '协作动态', teamActivityDetail: '事件详情', teamAll: '全部', teamMessage: '消息', teamReport: '回报', teamDelegation: '委派',
+        teamFrom: '发送方', teamTo: '接收方', teamFilterMember: '只看此成员', teamClearMember: '清除成员筛选', teamRunningOnly: '仅运行中',
+        teamEventCoverage: '显示 {shown} 条 · 共记录 {total} 条', teamEventPartial: '部分协作日志不可用。', teamNoEvents: '显示范围内暂无匹配事件。',
+        teamEventLoading: '正在读取事件…', teamEventExcerpt: '正文摘录', teamEventNoText: '此事件没有记录正文。', teamEventSource: '打开来源会话',
+        teamEventStep: '{count} 步', teamEventCount: '{count} 条事件', teamMemberEvents: '参与协作', teamLastModel: '最近使用模型', teamSteps: '步骤',
+        teamUsage: '成员 Token 分布', teamUsageNoData: '暂无可核对的成员 Token 用量。', teamCoverage: '{known}/{total} 位成员有用量记录 · 合计 {tokens} Token', teamOthers: '其他成员',
+        teamTab: '编队', teamOverview: '编队概况', teamTree: '成员关系', teamDetail: '成员详情', teamTasks: '共享任务',
+        teamMembers: '成员数', teamLevels: '编队层级', teamStatus: '成员状态', teamRunning: '运行中', teamInactive: '未运行', teamUnknown: '状态未知',
+        teamUnavailable: '不可用', teamCorrupt: '记录异常', teamUnsupported: '暂不支持', teamLead: '主 Agent', teamChild: '子 Agent', teamCurrent: '当前会话',
+        teamTitle: '会话名称', teamParent: '上级 Agent', teamChildren: '直属成员', teamRole: '角色', teamOpen: '打开成员会话', teamRefresh: '刷新编队', teamLoad: '正在读取编队…',
+        teamEmpty: '当前 Agent 还没有子 Agent 记录。', teamPartial: '部分编队记录不可用，统计按已显示成员计算。', teamPartialTop: '上级记录不可用',
+        teamSearch: '查找成员', teamNoMatch: '没有找到匹配的成员。', teamDescription: '分工', teamAssigned: '负责的任务',
+        teamPending: '待处理', teamInProgress: '进行中', teamCompleted: '已完成', teamUnassigned: '待认领', teamBoardPartial: '部分共享任务记录不可用。', teamTaskEmpty: '暂无共享任务。', teamBlocked: '依赖未就绪',
+        contextCostsTitle: '当前会话累计', contextCostsSubtitle: '按请求累计用量 · 按已计时轮次统计耗时',
+        contextCostTokenTitle: '累计 Token', contextCostTimeTitle: '累计耗时',
+        contextCostTokenComposition: 'Token 构成', contextCostTimeComposition: '耗时构成',
+        contextCostTimeUnit: '轮次耗时', contextCostRefresh: '刷新会话统计',
+        contextCostLoading: '正在读取会话统计…', contextCostRefreshing: '正在更新会话统计…',
+        contextCostReadFailed: '无法读取会话统计。', contextCostUncachedInput: '未缓存输入',
+        contextCostCacheRead: '缓存读取', contextCostCacheWrite: '缓存写入',
+        contextCostUnspecifiedInput: '未细分输入', contextCostReasoningOutput: '推理输出',
+        contextCostOtherOutput: '其他输出', contextCostUnspecifiedOutput: '未细分输出',
+        contextCostUnattributed: '未归类用量', contextCostToolTime: '工具执行',
+        contextCostModelTime: '模型响应', contextCostModelOtherTime: '其余模型阶段',
+        contextCostReasoningTime: '接收推理内容', contextCostTextTime: '接收回复',
+        contextCostToolArgsTime: '接收工具参数', contextCostOtherTime: '轮次内其余时间',
+        contextCostCacheHitRate: '输入缓存命中率', contextCostCoverageLimit: '累计图仅覆盖本会话最早的 5,000 条自身事件。',
+        contextCostMissingTokenTotals: '{count} 次请求缺少可核对的总量。', contextCostTimedCoverage: '已计时 {timed}/{total} 轮。',
+        contextCostMissingStreamTimes: '缺少流式分段时间，模型响应按整体计时。', contextCostNoTiming: '暂无完整的轮次计时。',
+        contextCostZeroTokens: '已记录用量为 0 Token。', contextCostNoTokenTotal: '暂无可核对的 Token 总量。',
+        insightsOverview: '会话概况', insightsTurns: '轮次', insightsSteps: '步骤', insightsReplies: '模型回复', insightsCalls: '工具调用',
+        insightsTools: '常用工具', insightsToolCount: '{count} 次调用', insightsToolsEmpty: '这段对话还没有调用工具。',
+        insightsEvents: '上下文事件', insightsEventsEmpty: '尚未记录上下文变更。',
+        insightsRecent: '最近 {count} 条', insightsModel: '模型切换', insightsCompact: '压缩', insightsPrune: '剪枝', insightsInject: '运行时上下文更新',
+        insightsToolsScope: '前 {count} 种工具 · 共 {total} 次调用', insightsUnavailable: '暂无会话统计数据。',
+        contextTab: '上下文', contextEstimate: '下次请求预计占用', contextReported: '最近一次请求占用',
+        contextWindow: '窗口占用', contextRemaining: '剩余空间', contextLimit: '窗口容量', contextUnknownLimit: '窗口容量未知',
+        contextUsed: '已用比例', contextExcess: '超出容量', contextEmpty: '这段对话还没有可用的上下文用量记录。',
+        contextHistory: '请求占用趋势', contextHistoryInfo: '最近请求 · 模型实报输入 Token', contextRequest: '请求 {n}', contextTurn: '第 {n} 轮',
+        contextComparison: '请求对比', contextComparisonInfo: '近期 {count} 次请求 · 输入 Token', contextLatestValue: '最近一次', contextMinimum: '最低', contextMaximum: '峰值', contextAverage: '平均', contextVariation: '峰值减最低', contextCoverage: '覆盖率', contextReportedCount: '已上报 {reported}/{total}', contextLargest: '最大请求', contextLargestChange: '变化最大', contextChangeBetween: '{from} → {to}', contextNoComparison: '暂无已上报的输入用量。', contextNoChange: '暂无可比较的连续已上报读数。', contextSelectRequest: '查看请求 {request}',
+        contextLatest: '最近一次', contextPrevious: '上一个请求', contextNext: '下一个请求', contextHistoryEmpty: '请求上报输入用量后，这里会显示历史读数。', contextSingle: '已有一个读数，下次请求后可查看变化。', contextMissingSample: '未上报',
+        contextComposition: '内容构成', contextPartsTotal: '按三项估算量计算占比 · 合计 ≈{count} Token', contextSystem: '系统提示词', contextTools: '工具定义', contextMessages: '对话消息',
+        contextShare: '占估算总量', contextEstimatedTokens: '估算 Token', contextNoParts: '暂无上下文构成估算。',
         defaultWorkspace: '默认工作区', ungrouped: '未分组', untitled: '未命名会话', sessionId: '会话 ID',
         workspaceUnregistered: '工作区未登记', workspaceMissing: '工作目录没有对应的已登记工作区。',
         workspaceReadd: '重新添加原工作区', workspaceReadded: '已添加工作区「{title}」',
@@ -241,9 +327,19 @@ window.__ModuleLoader__.load({
   --dpt-line: var(--dsw-alias-border-l2);
   --dpt-module: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-2));
   --dpt-entry: var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1));
-  --dpt-muted: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
-  --dpt-accent: var(--dsw-alias-state-business-primary);
+  --dpt-muted: var(--dsw-alias-label-secondary);
+  --dpt-accent: var(--dsw-alias-brand-primary, var(--dsw-alias-state-success-primary));
   --dpt-danger: var(--dsw-alias-state-error-primary);
+  /* Categorical marks reuse DSH's chart and status tokens; the two blends keep
+     adjacent categories apart without introducing colors outside that palette. */
+  --dpt-chart-blue: var(--dsw-alias-chart-messages, var(--dsw-static-blue-450));
+  --dpt-chart-violet: var(--dsw-alias-chart-tools, var(--dsw-static-violet-400));
+  --dpt-chart-neutral: var(--dsw-alias-chart-system, var(--dsw-static-neutral-bluish-400));
+  --dpt-chart-green: var(--dsw-alias-state-success-primary, var(--dsw-static-green-500));
+  --dpt-chart-amber: var(--dsw-alias-state-warn-primary, var(--dsw-static-amber-500));
+  --dpt-chart-coral: var(--dsw-alias-state-error-primary, var(--dsw-static-red-600));
+  --dpt-chart-teal: color-mix(in oklch, var(--dpt-chart-blue), var(--dpt-chart-green) 55%);
+  --dpt-chart-rose: color-mix(in oklch, var(--dpt-chart-violet), var(--dpt-chart-coral) 45%);
   --dpt-ease: 140ms var(--ds-ease-in-out, cubic-bezier(.4, 0, .2, 1));
   color: var(--dsw-alias-label-primary);
   font-size: 13px;
@@ -630,7 +726,7 @@ window.__ModuleLoader__.load({
 @container (max-width: 245px) { .dpt-session-chart .dpt-share-layout { grid-template-columns: 1fr; } }
 .dpt-rank-value { display: grid; justify-items: end; gap: 3px; }
 .dpt-rank-track { display: block; width: 64px; height: 4px; border-radius: 3px; background: var(--dpt-module); overflow: hidden; }
-.dpt-rank-track > span { display: block; height: 100%; background: var(--dpt-accent); border-radius: inherit; }
+.dpt-rank-track > span { display: block; height: 100%; background: var(--dpt-chart-blue); border-radius: inherit; }
 .dpt-trend { margin: 0; display: grid; gap: 10px; padding: 12px 16px; }
 .dpt-trend-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
 .dpt-trend-unit, .dpt-trend-axis, .dpt-trend-dates { color: var(--dpt-muted); font-size: 11px; line-height: 16px; }
@@ -642,13 +738,13 @@ window.__ModuleLoader__.load({
 .dpt-trend-points { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--dpt-trend-count), minmax(0, 1fr)); }
 .dpt-trend-point {
   position: relative; display: grid; justify-items: center; min-width: 0; border: 0; padding: 0;
-  background: transparent; color: var(--dpt-accent); cursor: pointer;
+  background: transparent; color: var(--dpt-chart-blue); cursor: pointer;
 }
-.dpt-trend-point[aria-pressed='true'], .dpt-trend-point:hover { background: color-mix(in srgb, var(--dpt-accent) 10%, transparent); }
+.dpt-trend-point[aria-pressed='true'], .dpt-trend-point:hover { background: color-mix(in srgb, var(--dpt-chart-blue) 12%, transparent); }
 .dpt .dpt-trend-point:focus-visible { z-index: 1; outline-offset: -2px; }
 .dpt-trend-bar {
   position: absolute; bottom: 0; inline-size: min(64%, 24px); block-size: var(--dpt-trend-height);
-  background: currentColor; opacity: .64; border-radius: 2px 2px 0 0;
+  background: currentColor; opacity: .94; border-radius: 2px 2px 0 0;
 }
 .dpt-trend-point[aria-pressed='true'] .dpt-trend-bar { opacity: 1; }
 .dpt-trend-bar[data-zero] { block-size: 2px; }
@@ -673,7 +769,7 @@ window.__ModuleLoader__.load({
 .dpt-compare-label > strong, .dpt-compare-value { font-size: 13px; font-weight: 500; }
 .dpt-compare-label small { font-size: 11px; color: var(--dpt-muted); }
 .dpt-compare-track { height: 6px; border-radius: 4px; overflow: hidden; background: var(--dpt-module); }
-.dpt-compare-track > span { display: block; height: 100%; border-radius: inherit; background: var(--dpt-accent); }
+.dpt-compare-track > span { display: block; height: 100%; border-radius: inherit; background: var(--dpt-chart-blue); }
 .dpt-compare-value { grid-column: 3; text-align: end; font-variant-numeric: tabular-nums; }
 .dpt-compare-arrow { display: flex; color: var(--dpt-muted); }
 .dpt-compare-button[aria-expanded='true'] .dpt-compare-arrow { transform: rotate(90deg); }
@@ -793,13 +889,102 @@ window.__ModuleLoader__.load({
 }
 `
 
+    const contextStyles = `
+.dpt-context-view { box-sizing: border-box; width: 100%; max-width: 1000px; margin-inline: auto; padding: 22px clamp(12px, 2.6vw, 32px) 28px; font-variant-numeric: tabular-nums; }
+.dpt-context-grid { display: grid; gap: 14px; }
+.dpt-context-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.dpt-context-pair[data-stack] { grid-template-columns: minmax(0, 1fr); }
+.dpt-context-card { min-width: 0; padding: 17px 20px; border: 1px solid var(--dpt-line); border-radius: 14px; background: var(--dsw-alias-bg-base); }
+.dpt-context-card h2 { font-weight: 600; }
+.dpt-context-caption { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+.dpt-context-view .dpt-context-card dl { margin-top: 15px; }
+.dpt-context-occupancy { display: flex; align-items: center; gap: clamp(12px, 2.4cqi, 28px); margin-top: 17px; }
+.dpt-context-occupancy > dl { flex: 1; min-width: 0; }
+.dpt-context-overview dl { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+.dpt-context-overview dl > div { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap-reverse; padding: 9px 12px; background: var(--dpt-module); border-radius: 8px; }
+.dpt-context-overview dt { color: var(--dsw-alias-label-secondary); }
+.dpt-context-overview dd { order: -1; font-size: 22px; font-weight: 600; line-height: 1.2; }
+.dpt-context-event-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-block: 12px; }
+.dpt-context-event-counts span { display: flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 6px; background: var(--dpt-module); }
+.dpt-context-event-counts strong { margin-inline-start: auto; }
+@container (min-width: 661px) {
+  .dpt-context-pair[data-stack] .dpt-context-event-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dpt-context-pair[data-stack] .dpt-context-tool-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+}
+.dpt-context-event-dot { flex: 0 0 7px; height: 7px; border-radius: 50%; width: 7px; background: var(--part); }
+.dpt-context-event-list, .dpt-context-tool-list { list-style: none; padding: 0; }
+.dpt-context-event-list li { display: flex; align-items: center; gap: 7px; padding-block: 5px; border-top: 1px solid var(--dpt-line); }
+.dpt-context-event-list time { margin-inline-start: auto; }
+.dpt-context-tool-list { display: grid; gap: 8px; margin-top: 12px !important; }
+.dpt-context-tool-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: baseline; }
+.dpt-context-tool-name { overflow-wrap: anywhere; }
+@container (max-width: 550px) { .dpt-context-overview dl { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.dpt-context-gauge { position: relative; display: grid; place-content: center; justify-items: center; flex: 0 0 clamp(100px, 14cqi, 144px); aspect-ratio: 1; }
+.dpt-context-gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dpt-context-gauge strong { font-size: clamp(20px, 3.2cqi, 32px); line-height: 1.2; letter-spacing: -.04em; }
+.dpt-context-gauge span { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.dpt-context-view .dpt-context-metrics { display: grid; gap: 6px; margin: 0; }
+.dpt-context-metrics > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 6px 9px; border-radius: 6px; background: var(--dpt-module); }
+.dpt-context-metrics dt { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 16px; }
+.dpt-context-metrics dd, .dpt-context-sample strong { font-weight: 600; }
+.dpt-context-metrics dd { line-height: 19px; }
+.dpt-context-metrics dd small { font-size: 11px; font-weight: 400; }
+.dpt-context-ranks { display: grid; gap: 11px; }
+.dpt-context-rank { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 4px 7px; }
+.dpt-context-rank dt { font-weight: 500; }
+.dpt-context-rank dd { text-align: end; }
+.dpt-context-rank dd:nth-child(3) { min-width: 41px; font-weight: 600; }
+.dpt-context-rank-track { grid-column: 1 / -1; height: 7px; border-radius: 4px; background: var(--dpt-module); overflow: hidden; }
+.dpt-context-rank-track span { display: block; height: 100%; background: var(--part); border-radius: inherit; }
+.dpt-context-series-head, .dpt-context-comparison { display: grid; align-content: start; gap: 10px; }
+.dpt-context-sample { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.dpt-context-sample-value { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.dpt-context-sample-value > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dpt-context-series { display: flex; flex-direction: column; }
+.dpt-context-comparison { container-type: inline-size; }
+.dpt-context-series .dpt-context-chart { flex: 1; grid-template-rows: minmax(112px, 1fr) auto; max-block-size: 240px; }
+.dpt-context-series .dpt-context-plot { height: auto; }
+.dpt-context-comparison-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 !important; }
+@container (max-width: 340px) { .dpt-context-comparison-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dpt-context-comparison-metrics > div { min-width: 0; padding: 7px 9px; border-radius: 6px; background: var(--dpt-module); }
+.dpt-context-comparison-metrics dt { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
+.dpt-context-comparison-metrics dd { margin-top: 2px; font-size: 14px; font-weight: 600; line-height: 18px; overflow-wrap: anywhere; }
+.dpt-context-comparison-metrics dd small { display: block; color: var(--dsw-alias-label-secondary); font-size: 11px; font-weight: 400; }
+.dpt-context-comparison-links { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.dpt-context-comparison-links li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 3px 8px; padding-top: 7px; border-top: 1px solid var(--dpt-line); }
+.dpt-context-comparison-links button { min-width: 0; padding: 0; border: 0; color: var(--dpt-accent); background: transparent; text-align: start; cursor: pointer; font: inherit; }
+.dpt-context-comparison-links button:hover { text-decoration: underline; }
+.dpt-context-comparison-links button[aria-pressed=true] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.dpt-context-comparison-links button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 3px; }
+.dpt-context-comparison-links strong { text-align: end; font-size: 12px; }
+.dpt-context-comparison-links small { grid-column: 1 / -1; color: var(--dsw-alias-label-secondary); font-size: 11px; }
+.dpt-context-sample strong { color: var(--dpt-accent); font-size: 16px; }
+.dpt-context-stepper { display: none; }
+.dpt-context-stepper button { width: 32px; height: 32px; background: var(--dpt-module); border: 0; border-radius: 6px; font-size: 20px; cursor: pointer; color: inherit; }
+.dpt-context-stepper button:disabled { opacity: .4; cursor: default; }
+@container (max-width: 450px) { .dpt-context-stepper { display: inline-flex; flex: none; gap: 3px; } }
+.dpt-context-chart { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 8px; margin: 17px 4px 0 0; }
+.dpt-context-yaxis { position: relative; width: 4.5ch; }
+.dpt-context-yaxis span { position: absolute; right: 0; transform: translateY(-50%); font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.dpt-context-plot { position: relative; height: 104px; min-width: 0; }
+.dpt-context-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dpt-context-plot button { position: absolute; top: 0; bottom: 0; border: 0; background: transparent; color: var(--dpt-accent); padding: 0; cursor: pointer; }
+.dpt-context-plot button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 4px; }
+.dpt-context-dot { position: absolute; width: 7px; height: 7px; border: 1.5px solid var(--dsw-alias-bg-base); background: var(--dpt-chart-blue); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.dpt-context-dot[data-selected] { width: 11px; height: 11px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--dpt-chart-blue) 22%, transparent); }
+.dpt-context-xaxis { grid-column: 2; position: relative; height: 18px; margin-top: 7px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.dpt-context-xaxis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.dpt-context-note { margin-top: 12px !important; color: var(--dsw-alias-label-secondary); }
+@container (max-width: 660px) { .dpt-context-grid { gap: 10px; } .dpt-context-pair { grid-template-columns: minmax(0, 1fr); gap: 10px; } .dpt-context-card { padding: 14px 16px; } .dpt-context-occupancy { gap: 24px; } .dpt-context-gauge { flex-basis: 104px; } }
+`
+
     async function request(feature, payload = {}, signal) {
       const response = await fetch('api/dsh-powertools', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ feature, ...payload }), signal,
       })
       const value = await response.json().catch(() => null)
-      if (!response.ok || !value) throw new Error(value?.error ?? '无法连接 DSH 工具箱。')
+      if (!response.ok || !value) throw Object.assign(new Error(value?.error ?? '无法连接 DSH 工具箱。'), { status: response.status })
       return value
     }
 
@@ -869,12 +1054,17 @@ window.__ModuleLoader__.load({
     const identity = value => value
     const workspaceTitle = (workspace, t) => workspace.title === 'default-workspace'
       ? (t ? t('defaultWorkspace') : '默认工作区') : workspace.title
+    const chartColor = {
+      blue: 'var(--dpt-chart-blue)', amber: 'var(--dpt-chart-amber)', teal: 'var(--dpt-chart-teal)', violet: 'var(--dpt-chart-violet)',
+      rose: 'var(--dpt-chart-rose)', green: 'var(--dpt-chart-green)', coral: 'var(--dpt-chart-coral)', neutral: 'var(--dpt-chart-neutral)',
+    }
+    const rankedChartColors = [chartColor.blue, chartColor.teal, chartColor.violet, chartColor.amber, chartColor.rose]
     const workspaceBadgeColors = [
-      'var(--dsw-alias-state-business-primary)',
+      'var(--dsw-alias-brand-primary, var(--dsw-alias-state-success-primary))',
       'var(--dsw-alias-state-warn-primary)',
-      'var(--dsw-static-violet-600)',
+      'var(--dsw-alias-state-warn-primary)',
       'var(--dsw-alias-state-success-primary)',
-      'color-mix(in oklch, var(--dsw-alias-state-business-primary), var(--dsw-alias-state-success-primary) 40%)',
+      'color-mix(in oklch, var(--dsw-alias-brand-primary, var(--dsw-alias-state-success-primary)), var(--dsw-alias-state-success-primary) 40%)',
       'color-mix(in oklch, var(--dsw-alias-state-success-primary), var(--dsw-alias-state-warn-primary) 50%)',
     ]
 
@@ -899,7 +1089,7 @@ window.__ModuleLoader__.load({
 
     function WorkspaceBadge({ workspace, workspaceColors, orphanedCwd, t }) {
       const label = workspace ? workspaceTitle(workspace, t) : t(orphanedCwd ? 'workspaceUnregistered' : 'ungrouped')
-      let accent = 'var(--dsw-alias-label-tertiary)'
+      let accent = 'var(--dsw-alias-label-secondary)'
       let title = label
       if (workspace) {
         accent = workspaceColors.get(workspace.workspaceId) ?? workspaceBadgeColors[0]
@@ -1672,9 +1862,9 @@ window.__ModuleLoader__.load({
       if (!total) return h(PanelSection, { title: '工作区 Token 分布' }, empty('没有可绘制的 Token 用量。'))
       const segments = sorted.slice(0, 4).map((item, index) => ({
         label: item.key === 'unknown' ? '未分组' : workspaceTitle({ title: item.label ?? item.key }),
-        value: item.totalTokens, color: workspaceBadgeColors[index],
+        value: item.totalTokens, color: rankedChartColors[index],
       }))
-      if (sorted.length > segments.length) segments.push({ label: '其他', color: 'var(--dpt-muted)',
+      if (sorted.length > segments.length) segments.push({ label: '其他', color: chartColor.neutral,
         value: sorted.slice(segments.length).reduce((sum, item) => sum + item.totalTokens, 0) })
       return h(PanelSection, { title: '工作区 Token 分布' }, h('div', { className: 'dpt-card dpt-share-card' },
         h(ShareChart, { segments, total, label: '工作区 Token 占比', center: formatTokens(total), unit: 'Token',
@@ -1722,13 +1912,34 @@ window.__ModuleLoader__.load({
         h('div', { id, hidden: !expanded, className: 'dpt-drawer' }, expanded && h(AnalysisDetails, { total: item })))
     }
 
-    const chartColors = [...workspaceBadgeColors, 'var(--dsw-static-pink-600, var(--dpt-danger))', 'var(--dpt-muted)']
     const tokenCategories = [
-      ['uncachedInput', '未缓存输入'], ['cacheRead', '缓存读取'], ['cacheWrite', '缓存写入'], ['unspecifiedInput', '未细分输入'],
-      ['reasoningOutput', '推理输出'], ['otherOutput', '其他输出'], ['unspecifiedOutput', '未细分输出'], ['unattributed', '未归类用量'],
+      ['uncachedInput', '未缓存输入', 'contextCostUncachedInput', chartColor.blue],
+      ['cacheRead', '缓存读取', 'contextCostCacheRead', chartColor.teal],
+      ['cacheWrite', '缓存写入', 'contextCostCacheWrite', chartColor.amber],
+      ['unspecifiedInput', '未细分输入', 'contextCostUnspecifiedInput', chartColor.rose],
+      ['reasoningOutput', '推理输出', 'contextCostReasoningOutput', chartColor.violet],
+      ['otherOutput', '其他输出', 'contextCostOtherOutput', chartColor.green],
+      ['unspecifiedOutput', '未细分输出', 'contextCostUnspecifiedOutput', chartColor.coral],
+      ['unattributed', '未归类用量', 'contextCostUnattributed', chartColor.neutral],
     ]
-    function chartSegments(values, categories) {
-      return categories.map(([key, label], index) => ({ label, value: values?.[key], color: chartColors[index] })).filter(item => item.value > 0)
+    function chartSegments(values, categories, translate) {
+      return categories.map(([key, label, localeKey, color]) => ({ label: translate ? translate(localeKey) : label, value: values?.[key], color }))
+        .filter(item => Number.isFinite(item.value) && item.value > 0)
+    }
+
+    function timingSegments(timing, translate) {
+      const phases = timing?.modelPhases
+      const detailed = phases && (phases.reasoningMs > 0 || phases.textMs > 0 || phases.toolArgsMs > 0)
+      const values = { ...timing, ...phases, modelOtherMs: phases?.otherMs, otherMs: timing?.otherMs }
+      return chartSegments(values, [
+        ['toolMs', '工具调用至返回', 'contextCostToolTime', chartColor.amber],
+        detailed ? ['modelOtherMs', '模型阶段其余时间', 'contextCostModelOtherTime', chartColor.blue]
+          : ['modelMs', '模型响应阶段', 'contextCostModelTime', chartColor.blue],
+        ['reasoningMs', '推理内容接收', 'contextCostReasoningTime', chartColor.violet],
+        ['textMs', '回复内容接收', 'contextCostTextTime', chartColor.teal],
+        ['toolArgsMs', '工具参数接收', 'contextCostToolArgsTime', chartColor.rose],
+        ['otherMs', '其余轮次时间', 'contextCostOtherTime', chartColor.neutral],
+      ], translate)
     }
 
     function compactDuration(ms) {
@@ -1742,13 +1953,6 @@ window.__ModuleLoader__.load({
     function SessionCharts({ session, aggregate = false, routeFiltered = false }) {
       const tokens = session.tokenBreakdown
       const timing = session.timingBreakdown
-      const phases = timing?.modelPhases
-      const detailed = phases && (phases.reasoningMs > 0 || phases.textMs > 0 || phases.toolArgsMs > 0)
-      const timeValues = { ...timing, ...phases, modelOtherMs: phases?.otherMs, otherMs: timing?.otherMs }
-      const timeCategories = [
-        ['toolMs', '工具调用至返回'], [detailed ? 'modelOtherMs' : 'modelMs', detailed ? '模型阶段其余时间' : '模型响应阶段'],
-        ['reasoningMs', '推理内容接收'], ['textMs', '回复内容接收'], ['toolArgsMs', '工具参数接收'], ['otherMs', '其余轮次时间'],
-      ]
       function card(title, content, note) {
         return h('section', { className: 'dpt-card dpt-share-card dpt-session-chart', 'aria-label': title },
           h('h4', null, title), content, note && muted(note, { className: 'dpt-muted dpt-share-note' }))
@@ -1760,7 +1964,7 @@ window.__ModuleLoader__.load({
         card('Token 统计', tokens?.totalTokens > 0 ? h(ShareChart, { segments: chartSegments(tokens.buckets, tokenCategories), total: tokens.totalTokens,
           label: 'Token 构成', center: formatTokens(tokens.totalTokens), unit: '已知总量', format: value => `${formatTokens(value)} Token`, exact: value => `${analysisNumber(value)} Token` })
           : muted(tokens?.totalTokens === 0 ? '已记录用量为 0 Token。' : '缺少可核对的 Token 总量。'), tokenNotes),
-        card('耗时统计', timing?.totalMs > 0 ? h(ShareChart, { segments: chartSegments(timeValues, timeCategories), total: timing.totalMs,
+        card('耗时统计', timing?.totalMs > 0 ? h(ShareChart, { segments: timingSegments(timing), total: timing.totalMs,
           label: '轮次耗时构成', center: compactDuration(timing.totalMs), unit: '轮次耗时', format: analysisDuration, exact: value => `${analysisNumber(value)} 毫秒` })
           : muted('没有完整的轮次计时记录。'), timing?.totalMs > 0 && timeNote))
     }
@@ -4588,7 +4792,9 @@ window.__ModuleLoader__.load({
 
     function EnhanceSlot(props) {
       if (!props.useInput || !props.inputActions || !props.sessionId) return null
-      return h(Enhance, { key: props.sessionId, ...props })
+      return h(React.Fragment, null,
+        h(Enhance, { key: props.sessionId, ...props }),
+        h(TeamWarmer, { key: `${props.sessionId}:warm`, sessionId: props.sessionId, teamViews: props.teamViews }))
     }
 
     function SidebarSessionDelete({ target, close, refresh, notify, t }) {
@@ -4644,6 +4850,821 @@ window.__ModuleLoader__.load({
       return target && h(SidebarSessionDelete, { key: target.sessionId, target, close: () => deletion.set(null), refresh, notify, t })
     }
 
+    const contextPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
+    function contextShare(ratio) {
+      return ratio > 0 && ratio < 0.001 ? '<0.1%' : contextPercent.format(ratio)
+    }
+    function contextCount(value) {
+      return Number.isSafeInteger(value) && value >= 0 ? value : null
+    }
+
+    function ContextWindow({ pressure, t }) {
+      const projected = contextCount(pressure?.projectedTokens)
+      const used = projected ?? contextCount(pressure?.pressureTokens)
+      const capacity = contextCount(pressure?.contextWindow) || null
+      const ratio = used !== null && capacity !== null ? used / capacity : null
+      const metric = (label, value) => h('div', { key: label }, h('dt', null, t(label)),
+        h('dd', { title: `${analysisNumber(value)} Token` }, formatTokens(value), ' ', h('small', null, 'Token')))
+      return h('section', { className: 'dpt-context-card', 'aria-label': t('contextWindow') },
+        h('h2', null, t('contextWindow')),
+        h('div', { className: 'dpt-context-occupancy' },
+          ratio !== null && h('div', { className: 'dpt-context-gauge' },
+            h('svg', { viewBox: '0 0 100 100', 'aria-hidden': true },
+              h('circle', { cx: 50, cy: 50, r: 42, fill: 'none', stroke: 'var(--dpt-module)', strokeWidth: 10 }),
+              h('circle', { cx: 50, cy: 50, r: 42, pathLength: 100, fill: 'none', stroke: chartColor.blue, strokeWidth: 10,
+                strokeDasharray: `${Math.min(ratio, 1) * 100} 100`, transform: 'rotate(-90 50 50)' })),
+            h('strong', null, contextShare(ratio)), h('span', null, t('contextUsed'))),
+          h('dl', { className: 'dpt-context-metrics' },
+            used !== null && metric(projected !== null ? 'contextEstimate' : 'contextReported', used),
+            ratio !== null && metric(used > capacity ? 'contextExcess' : 'contextRemaining', Math.abs(capacity - used)),
+            capacity !== null && metric('contextLimit', capacity))),
+        used === null && h('p', { className: 'dpt-context-note' }, t('contextEmpty')),
+        used !== null && capacity === null && h('p', { className: 'dpt-context-note' }, t('contextUnknownLimit')))
+    }
+
+    function ContextComposition({ breakdown, t }) {
+      const parts = [
+        ['contextSystem', contextCount(breakdown?.systemTokens), chartColor.violet],
+        ['contextTools', contextCount(breakdown?.toolsTokens), chartColor.teal],
+        ['contextMessages', contextCount(breakdown?.messageTokens), chartColor.blue],
+      ]
+      const total = parts.every(([, value]) => value !== null) ? parts.reduce((sum, [, value]) => sum + value, 0) : null
+      return h('section', { className: 'dpt-context-card', 'aria-label': t('contextComposition') },
+        h('h2', null, t('contextComposition')),
+        total === null ? h('p', { className: 'dpt-context-note' }, t('contextNoParts')) : h(React.Fragment, null,
+          h('p', { className: 'dpt-context-caption' }, t('contextPartsTotal', { count: formatTokens(total) })),
+          h('dl', { className: 'dpt-context-ranks' }, parts.sort((a, b) => b[1] - a[1]).map(([label, value, color]) => {
+            const ratio = total > 0 ? value / total : 0
+            return h('div', { key: label, className: 'dpt-context-rank' },
+              h('dt', null, t(label)), h('dd', { className: 'dpt-context-caption', title: `${t('contextEstimatedTokens')} · ${analysisNumber(value)}` }, `≈${formatTokens(value)}`),
+              h('dd', { title: t('contextShare') }, total > 0 ? contextShare(ratio) : '—'),
+              h('dd', { className: 'dpt-context-rank-track', 'aria-hidden': true }, h('span', { style: { width: `${ratio * 100}%`, '--part': color } })))
+          }))))
+    }
+
+    function ContextHistory({ history, t, selectedRequest, onSelect }) {
+      const [preview, setPreview] = useState(null)
+      const samples = history?.samples ?? []
+      const first = (history?.totalRequests ?? samples.length) - samples.length + 1
+      const latest = first + samples.length - 1
+      const active = preview ?? selectedRequest
+      const current = active != null && active >= first && active <= latest ? active : latest
+      const select = n => { setPreview(null); onSelect(n) }
+      const sample = samples[current - first]
+      const valueText = sample => sample.pressureTokens === null ? t('contextMissingSample') : `${analysisNumber(sample.pressureTokens)} Token`
+      const requestLabel = n => t('contextRequest', { n })
+      const turnLabel = sample => sample.turn == null ? null : t('contextTurn', { n: sample.turn })
+      const readings = samples.filter(item => item.pressureTokens !== null)
+      const maximum = Math.max(1, ...readings.map(item => item.pressureTokens))
+      const power = 10 ** Math.floor(Math.log10(maximum))
+      const ceiling = [1, 2, 4, 6, 8, 10].find(step => step * power >= maximum) * power
+      // Each request has one equal-width hit target. Missing measurements break the line.
+      const x = index => (index + 0.5) / samples.length * 100
+      const y = value => 100 - value / ceiling * 100
+      const segments = []
+      samples.forEach(({ pressureTokens }, i) => {
+        if (pressureTokens === null) return
+        if (i === 0 || samples[i - 1].pressureTokens === null) segments.push([])
+        segments.at(-1).push([x(i), y(pressureTokens)])
+      })
+      const fillId = React.useId()
+      return h('section', { className: 'dpt-context-card dpt-context-series', 'aria-label': t('contextHistory') },
+        h('div', { className: 'dpt-context-series-head' }, h('div', null, h('h2', null, t('contextHistory')),
+          h('p', { className: 'dpt-context-caption' }, t('contextHistoryInfo'))),
+        sample && h('div', { className: 'dpt-context-sample' },
+          h('div', { className: 'dpt-context-sample-value' },
+            h('span', { className: 'dpt-context-caption' }, [current === latest && t('contextLatest'), requestLabel(current), turnLabel(sample)].filter(Boolean).join(' · ')),
+            h('strong', null, valueText(sample))),
+          samples.length > 1 && readings.length > 0 && h('span', { className: 'dpt-context-stepper' },
+            h('button', { type: 'button', 'aria-label': t('contextPrevious'), disabled: current <= first, onClick: () => select(current - 1) }, '‹'),
+            h('button', { type: 'button', 'aria-label': t('contextNext'), disabled: current >= latest, onClick: () => select(current + 1) }, '›')))),
+        readings.length === 0 ? h('p', { className: 'dpt-context-note' }, t('contextHistoryEmpty')) : h(React.Fragment, null,
+          h('div', { className: 'dpt-context-chart' },
+            h('div', { className: 'dpt-context-yaxis', 'aria-hidden': true }, [ceiling, ceiling / 2, 0].map(v => h('span', { key: v, style: { top: `${y(v)}%` } }, formatTokens(v)))),
+            h('div', { className: 'dpt-context-plot' },
+              h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true },
+                h('defs', null, h('linearGradient', { id: fillId, x1: 0, y1: 0, x2: 0, y2: 1 },
+                  h('stop', { offset: '0%', stopColor: chartColor.blue, stopOpacity: .19 }), h('stop', { offset: '100%', stopColor: chartColor.blue, stopOpacity: 0 }))),
+                [0, 50, 100].map(v => h('line', { key: v, x1: 0, x2: 100, y1: v, y2: v, stroke: 'var(--dpt-line)', strokeDasharray: v === 100 ? undefined : '3 4', vectorEffect: 'non-scaling-stroke' })),
+                segments.filter(points => points.length > 1).map(points => {
+                  const path = points.map(point => point.join(',')).join(' ')
+                  return h('g', { key: points[0][0] },
+                    h('polygon', { points: `${points[0][0]},100 ${path} ${points.at(-1)[0]},100`, fill: `url(#${fillId})` }),
+                    h('polyline', { points: path, fill: 'none', stroke: chartColor.blue, strokeWidth: 2.5, strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' }))
+                })),
+              samples.map((item, i) => {
+                const n = first + i
+                const label = [requestLabel(n), turnLabel(item), valueText(item)].filter(Boolean).join(' · ')
+                return h('button', { key: n, type: 'button', 'aria-label': label, 'aria-pressed': n === selectedRequest, title: label,
+                  style: { left: `${i / samples.length * 100}%`, width: `${100 / samples.length}%` },
+                  onFocus: () => setPreview(n), onMouseEnter: () => setPreview(n), onMouseLeave: () => setPreview(null), onBlur: () => setPreview(null), onClick: () => select(n) },
+                  item.pressureTokens !== null && h('span', { className: 'dpt-context-dot', 'data-selected': n === current ? '' : undefined,
+                    style: { left: '50%', top: `${y(item.pressureTokens)}%` } }))
+              })),
+            h('div', { className: 'dpt-context-xaxis', 'aria-hidden': true }, samples.map((_, i) =>
+              (i === 0 || i === samples.length - 1 || (samples.length >= 5 && i === Math.floor(samples.length / 2))) &&
+                h('span', { key: i, style: { left: `${x(i)}%`, transform: samples.length < 8 ? undefined : i === 0 ? 'none' : i === samples.length - 1 ? 'translateX(-100%)' : undefined } }, requestLabel(first + i))))),
+          readings.length === 1 && h('p', { className: 'dpt-context-note' }, t('contextSingle'))))
+    }
+
+    function ContextRequestComparison({ history, t, selectedRequest, onSelect }) {
+      const samples = history?.samples ?? []
+      const stats = history?.requestStats
+      const reported = Number.isSafeInteger(stats?.reportedCount) ? stats.reportedCount : samples.filter(item => Number.isSafeInteger(item?.pressureTokens) && item.pressureTokens >= 0).length
+      const total = Number.isSafeInteger(stats?.sampleCount) ? stats.sampleCount : samples.length
+      const requestLabel = request => t('contextRequest', { n: request })
+      const valueText = value => value === null || value === undefined ? t('contextMissingSample') : `${analysisNumber(value)} Token`
+      const metric = (label, value, request) => h('div', { key: label }, h('dt', null, t(label)),
+        h('dd', { title: value == null ? undefined : valueText(value) }, value == null ? '—' : analysisNumber(value),
+          h('small', null, request == null ? 'Token' : `Token · ${requestLabel(request)}`)))
+      const isSelected = request => selectedRequest === request
+      const largestChange = stats?.largestChange ?? null
+      return h('section', { className: 'dpt-context-card dpt-context-comparison', 'aria-label': t('contextComparison') },
+        h('div', null, h('h2', null, t('contextComparison')), h('p', { className: 'dpt-context-caption' }, t('contextComparisonInfo', { count: analysisNumber(total) }))),
+        reported === 0 ? h('p', { className: 'dpt-context-note' }, t('contextNoComparison')) : h(React.Fragment, null,
+          h('dl', { className: 'dpt-context-comparison-metrics' },
+            metric('contextLatestValue', stats?.latest ?? null, stats?.latestRequest),
+            metric('contextMinimum', stats?.minimum ?? null, stats?.minimumRequest),
+            metric('contextMaximum', stats?.maximum ?? null, stats?.maximumRequest),
+            metric('contextAverage', stats?.average ?? null),
+            metric('contextVariation', stats?.variation ?? null),
+            h('div', null, h('dt', null, t('contextCoverage')),
+              h('dd', null, stats?.coverage == null ? '—' : contextShare(stats.coverage),
+                h('small', null, t('contextReportedCount', { reported: analysisNumber(reported), total: analysisNumber(total) }))))),
+          h('ul', { className: 'dpt-context-comparison-links' },
+            stats?.maximumRequest != null && h('li', { key: 'maximum' },
+              h('button', { type: 'button', 'aria-label': `${t('contextLargest')} · ${t('contextSelectRequest', { request: stats.maximumRequest })}`, 'aria-pressed': isSelected(stats.maximumRequest), onClick: () => onSelect(stats.maximumRequest) }, t('contextLargest')),
+              h('strong', null, valueText(stats.maximum))),
+            largestChange ? h('li', { key: 'change' },
+              h('button', { type: 'button', 'aria-label': `${t('contextLargestChange')} · ${t('contextSelectRequest', { request: largestChange.toRequest })}`, 'aria-pressed': isSelected(largestChange.toRequest), onClick: () => onSelect(largestChange.toRequest) }, t('contextLargestChange')),
+              h('strong', null, `${analysisNumber(largestChange.delta)} Token`),
+              h('small', null, t('contextChangeBetween', { from: valueText(largestChange.from), to: valueText(largestChange.to) })))
+              : h('li', { key: 'change' }, h('span', { className: 'dpt-context-caption' }, t('contextLargestChange')), h('small', null, t('contextNoChange'))))))
+    }
+
+    function ContextRequestPair({ history, t }) {
+      const [selectedRequest, setSelectedRequest] = useState(null)
+      const samples = history?.samples ?? []
+      const total = history?.totalRequests ?? samples.length
+      const first = total - samples.length + 1
+      const current = selectedRequest != null && selectedRequest >= first && selectedRequest <= total
+        ? selectedRequest : history?.requestStats?.latestRequest ?? total
+      return h('div', { className: 'dpt-context-pair' },
+        h(ContextHistory, { history, t, selectedRequest: current, onSelect: setSelectedRequest }),
+        h(ContextRequestComparison, { history, t, selectedRequest: current, onSelect: setSelectedRequest }))
+    }
+
+    const contextCostStyles = `
+    .dpt-context-costs { container-type: inline-size; min-width: 0; padding: 17px 20px; border: 1px solid var(--dpt-line); border-radius: 14px; background: var(--dsw-alias-bg-base); font-variant-numeric: tabular-nums; }
+    .dpt-context-costs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .dpt-context-costs-head h2 { margin: 0; font-weight: 600; }
+    .dpt-context-costs-head p { margin: 3px 0 0; }
+    .dpt-context-cost-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .dpt-context-cost-card { min-width: 0; padding: 12px; border: 1px solid var(--dpt-line); border-radius: 10px; }
+    .dpt-context-cost-card h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+    .dpt-context-cost-card .dpt-share-layout { grid-template-columns: minmax(78px, .52fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+    .dpt-context-cost-card .dpt-workspace-ring { max-width: 106px; }
+    .dpt-context-cost-card .dpt-share-total { font-size: clamp(13px, 4.5cqi, 20px); }
+    .dpt-context-cost-card .dpt-share-legend { gap: 5px; }
+    .dpt-context-cost-card .dpt-share-legend li { font-size: 12px; gap: 1px 5px; }
+    .dpt-context-cost-card .dpt-share-amount { font-size: 11px; }
+    @container (min-width: 780px) {
+      .dpt-context-cost-card .dpt-share-legend li { grid-template-columns: 8px minmax(0, 1fr) auto auto; }
+      .dpt-context-cost-card .dpt-share-amount { grid-column: 3; grid-row: 1; text-align: end; }
+      .dpt-context-cost-card .dpt-share-legend strong { grid-column: 4; grid-row: 1; text-align: end; min-width: 5ch; }
+    }
+    .dpt-context-cost-rate { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--dpt-line); font-size: 12px; }
+    .dpt-context-cost-rate strong { color: var(--dpt-accent); font-size: 14px; }
+    .dpt-context-cost-notes { display: grid; gap: 3px; margin: 11px 0 0; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.45; }
+    .dpt-context-cost-note { margin: 0; }
+    .dpt-context-cost-status { margin: 10px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+    @container (max-width: 620px) { .dpt-context-cost-grid { grid-template-columns: minmax(0, 1fr); } }
+    @container (max-width: 280px) { .dpt-context-cost-card .dpt-share-layout { grid-template-columns: 1fr; } .dpt-context-cost-card .dpt-workspace-ring { width: 96px; } }
+    `
+
+
+    function ContextSessionCosts({ sessionId, revision, t }) {
+      const [refresh, setRefresh] = useState(0)
+      const [state, setState] = useState(() => ({ sessionId, data: null, loading: false, error: null }))
+
+      useEffect(() => {
+        if (typeof sessionId !== 'string' || !sessionId) {
+          setState({ sessionId, data: null, loading: false, error: null })
+          return undefined
+        }
+        const controller = new AbortController()
+        let current = true
+        setState(previous => previous.sessionId === sessionId
+          ? { ...previous, loading: true, error: null }
+          : { sessionId, data: null, loading: true, error: null })
+        request('session-analysis', { action: 'costs', sessionId }, controller.signal).then(value => {
+          if (!current) return
+          setState({ sessionId, data: value, loading: false, error: null })
+        }).catch(error => {
+          if (!current || error?.name === 'AbortError') return
+          setState(previous => previous.sessionId === sessionId
+            ? { ...previous, loading: false, error: error?.message || t('contextCostReadFailed') }
+            : { sessionId, data: null, loading: false, error: error?.message || t('contextCostReadFailed') })
+        })
+        return () => { current = false; controller.abort() }
+      }, [sessionId, revision, refresh])
+
+      const sameSession = state.sessionId === sessionId
+      const data = sameSession ? state.data : null
+      const token = data?.tokenBreakdown
+      const timing = data?.timingBreakdown
+      const buckets = token?.buckets ?? {}
+      const tokenTotal = Number.isFinite(token?.totalTokens) && token.totalTokens > 0 ? token.totalTokens : null
+      const timingTotal = Number.isFinite(timing?.totalMs) && timing.totalMs > 0 ? timing.totalMs : null
+      const tokenSegments = chartSegments(buckets, tokenCategories, t)
+      if (tokenTotal && !tokenSegments.length) tokenSegments.push({ label: t('contextCostUnattributed'), value: tokenTotal, color: chartColor.neutral })
+      const timeSegments = timingSegments(timing, t)
+      if (timingTotal && !timeSegments.length) timeSegments.push({ label: t('contextCostOtherTime'), value: timingTotal, color: chartColor.neutral })
+
+      const cacheReadsComplete = data?.cacheReadsComplete === true
+      const knownInput = [buckets.uncachedInput, buckets.cacheRead, buckets.cacheWrite].every(value => Number.isSafeInteger(value) && value >= 0)
+        ? buckets.uncachedInput + buckets.cacheRead + buckets.cacheWrite : null
+      const cacheHitRate = cacheReadsComplete && token?.missingTotal === 0 && token?.conflicting === 0 && !token?.overflow
+        && token?.records > 0 && knownInput > 0 && buckets.unattributed === 0 && buckets.unspecifiedInput === 0
+        ? buckets.cacheRead / knownInput : null
+      const tokenNotes = []
+      if (token?.missingTotal > 0) tokenNotes.push(t('contextCostMissingTokenTotals', { count: analysisNumber(token.missingTotal) }))
+
+      const timeNotes = []
+      if (Number.isFinite(data?.turns) && data.turns > 0 && Number.isFinite(data?.timedTurns)) {
+        timeNotes.push(t('contextCostTimedCoverage', { timed: analysisNumber(data.timedTurns), total: analysisNumber(data.turns) }))
+      }
+      if (timing && !timing.modelPhases && timing.modelMs > 0) timeNotes.push(t('contextCostMissingStreamTimes'))
+
+      const sourceNotes = [...tokenNotes, ...timeNotes]
+
+      const renderToken = tokenTotal
+        ? h(ShareChart, { segments: tokenSegments, total: tokenTotal, label: t('contextCostTokenComposition'), center: formatTokens(tokenTotal), unit: 'Token',
+          format: value => `${formatTokens(value)} Token`, exact: value => `${analysisNumber(value)} Token` })
+        : h('p', { className: 'dpt-context-cost-status' }, token?.totalTokens === 0 ? t('contextCostZeroTokens') : t('contextCostNoTokenTotal'))
+      const renderTime = timingTotal
+        ? h(ShareChart, { segments: timeSegments, total: timingTotal, label: t('contextCostTimeComposition'), center: compactDuration(timingTotal), unit: t('contextCostTimeUnit'),
+          format: compactDuration, exact: value => `${analysisNumber(value)} ms` })
+        : h('p', { className: 'dpt-context-cost-status' }, data?.timedTurns > 0 ? compactDuration(0) : t('contextCostNoTiming'))
+
+      return h('section', { className: 'dpt-context-costs', 'aria-label': t('contextCostsTitle'), 'aria-busy': state.loading || undefined },
+        h('style', null, contextCostStyles),
+        h('div', { className: 'dpt-context-costs-head' },
+          h('div', null, h('h2', null, t('contextCostsTitle')), h('p', { className: 'dpt-context-caption' }, t('contextCostsSubtitle'))),
+          button(t('contextCostRefresh'), () => { if (!state.loading) setRefresh(value => value + 1) }, {
+            icon: 'refresh-cw', iconClass: state.loading ? 'dpt-spin' : '', 'aria-disabled': state.loading || undefined,
+            title: state.loading ? t('contextCostRefreshing') : undefined })),
+        data && h('div', { className: 'dpt-context-cost-grid' },
+          h('section', { className: 'dpt-context-cost-card dpt-context-cost-token', 'aria-label': t('contextCostTokenTitle') },
+            h('h3', null, t('contextCostTokenTitle')), renderToken,
+            cacheHitRate !== null && h('div', { className: 'dpt-context-cost-rate' }, h('span', null, t('contextCostCacheHitRate')), h('strong', null, contextShare(cacheHitRate)))),
+          h('section', { className: 'dpt-context-cost-card dpt-context-cost-time', 'aria-label': t('contextCostTimeTitle') },
+            h('h3', null, t('contextCostTimeTitle')), renderTime)),
+        !data && state.loading && h('p', { className: 'dpt-context-cost-status', role: 'status' }, t('contextCostLoading')),
+        state.error && h('p', { className: 'dpt-context-cost-status', role: 'alert' }, state.error),
+        data && sourceNotes.length > 0 && h('div', { className: 'dpt-context-cost-notes' }, sourceNotes.map((note, index) => h('p', { key: index, className: 'dpt-context-cost-note' }, note))))
+    }
+
+    function ContextOverview({ insights, t }) {
+      const metrics = [['turns', 'insightsTurns'], ['steps', 'insightsSteps'], ['assistantReplies', 'insightsReplies'], ['toolCalls', 'insightsCalls']]
+      return h('section', { className: 'dpt-context-card dpt-context-overview', 'aria-label': t('insightsOverview') },
+        h('h2', null, t('insightsOverview')),
+        h('dl', null, metrics.map(([key, label]) => h('div', { key }, h('dt', null, t(label)), h('dd', null, analysisNumber(insights?.[key]))))))
+    }
+
+    function ContextToolRanking({ insights, t }) {
+      const tools = insights?.topTools?.slice(0, 5) ?? []
+      return h('section', { className: 'dpt-context-card', 'aria-label': t('insightsTools') }, h('h2', null, t('insightsTools')),
+        tools.length ? h(React.Fragment, null,
+          h('p', { className: 'dpt-context-caption' }, t('insightsToolsScope', { count: tools.length, total: analysisNumber(insights.toolCalls) })),
+          h('ol', { className: 'dpt-context-tool-list' }, tools.map((tool, index) => h('li', { key: tool.name, className: 'dpt-context-tool-line' },
+            h('span', { className: 'dpt-context-tool-name', dir: 'auto' }, tool.name), h('strong', null, t('insightsToolCount', { count: analysisNumber(tool.count) })),
+            h('span', { className: 'dpt-context-rank-track', 'aria-hidden': true }, h('span', { style: { width: `${tool.count / tools[0].count * 100}%`, '--part': rankedChartColors[index] } }))))))
+          : h('p', { className: 'dpt-context-note' }, t(insights ? 'insightsToolsEmpty' : 'insightsUnavailable')))
+    }
+
+    const contextEventLabels = { compaction: 'insightsCompact', prune: 'insightsPrune', injection: 'insightsInject', modelSwitch: 'insightsModel' }
+    const contextEventColors = { compaction: chartColor.violet, prune: chartColor.amber, injection: chartColor.teal, modelSwitch: chartColor.blue }
+    function ContextEvents({ insights, t }) {
+      const events = insights?.recentEvents?.slice(0, 5) ?? []
+      return h('section', { className: 'dpt-context-card', 'aria-label': t('insightsEvents') }, h('h2', null, t('insightsEvents')),
+        insights && h('div', { className: 'dpt-context-event-counts' }, Object.entries(contextEventLabels).map(([kind, label]) =>
+          h('span', { key: kind, className: 'dpt-context-caption' }, h('i', { className: 'dpt-context-event-dot', 'aria-hidden': true, style: { '--part': contextEventColors[kind] } }), t(label),
+            h('strong', null, analysisNumber(insights.eventCounts[kind]))))),
+        events.length ? h('ol', { className: 'dpt-context-event-list', 'aria-label': t('insightsRecent', { count: events.length }) }, events.map((event, index) => {
+          const date = asDate(event.time)
+          return h('li', { key: event.seq ?? index },
+            h('i', { className: 'dpt-context-event-dot', 'aria-hidden': true, style: { '--part': contextEventColors[event.kind] } }),
+            h('span', null, t(contextEventLabels[event.kind])), event.turn != null && h('small', { className: 'dpt-context-caption' }, t('contextTurn', { n: event.turn })),
+            date && h('time', { className: 'dpt-context-caption', title: formatTimestampDetails(date), dateTime: date.toISOString() }, date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })))
+        })) : h('p', { className: 'dpt-context-note' }, t(insights ? 'insightsEventsEmpty' : 'insightsUnavailable')))
+    }
+
+    function ConversationContext({ sessionId, useProjection, t }) {
+      const pressure = useProjection('contextPressure')
+      const breakdown = useProjection('contextBreakdown')
+      const history = useProjection('dshPowerToolsContextHistory')
+      const insights = history?.insights
+      const hasTools = Boolean(insights?.topTools?.length)
+      const hasEvents = Boolean(insights?.recentEvents?.length)
+      return h('section', { className: 'dpt dpt-context-view', 'aria-label': t('contextTab') },
+        h('style', null, css + contextStyles),
+        h('div', { className: 'dpt-context-grid' }, h(ContextOverview, { insights, t }),
+          h('div', { className: 'dpt-context-pair' }, h(ContextWindow, { pressure, t }), h(ContextComposition, { breakdown, t })),
+          h(ContextRequestPair, { key: sessionId, history, t }),
+          h(ContextSessionCosts, { key: `costs-${sessionId}`, sessionId, revision: `${history?.totalRequests ?? 0}/${history?.insights?.completedTurns ?? 0}`, t }),
+          h('div', { className: 'dpt-context-pair', 'data-stack': hasTools !== hasEvents ? '' : undefined },
+            h(ContextToolRanking, { insights, t }), h(ContextEvents, { insights, t }))))
+    }
+
+    const teamStyles = `
+.dpt-team { display:grid; gap:14px; }
+.dpt-team-head, .dpt-team-state-key, .dpt-team-who { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; }
+.dpt-team-head { justify-content:space-between; margin-bottom:14px; }
+.dpt-team-overview-head { flex-wrap:nowrap; }
+.dpt-team-overview-head > h2 { flex:none; }
+.dpt-team-overview-head > button { flex:none; margin-inline-start:auto; }
+.dpt-team-refresh-error { min-width:0; margin-inline-start:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dpt-danger); font-size:12px; }
+.dpt-team-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:stretch; }
+.dpt-team .dpt-team-summary dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(84px,100%),1fr)); gap:6px; margin:0; }
+.dpt-team-summary dl > div, .dpt-team-status-summary, .dpt-team-facts > div { padding:6px 9px; background:var(--dpt-module); border-radius:6px; overflow-wrap:anywhere; }
+.dpt-team-status-summary { align-self:stretch; display:flex; flex-direction:column; justify-content:center; }
+.dpt-team-summary dt, .dpt-team-facts dt { color:var(--dsw-alias-label-secondary); font-size:12px; }
+.dpt-team-summary dd { font-size:24px; line-height:32px; font-weight:600; }
+.dpt-team-meter { display:flex; overflow:hidden; gap:2px; height:9px; margin:6px 0; border-radius:6px; }
+.dpt-team-state-key { gap:3px 12px; }
+.dpt-team-status { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font-size:12px; }
+.dpt-team-status::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--team-color); }
+.dpt-team-main { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:stretch; }
+.dpt-team-side { display:grid; align-content:start; gap:14px; min-width:0; }
+.dpt-team-tree-controls, .dpt-team-activity-controls, .dpt-team-detail-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.dpt-team-tree-controls { margin-block:8px; }
+.dpt-team-detail-actions:not(:empty) { margin-block-start:10px; }
+@container (width > 660px) {
+  .dpt-team-main[data-collaboration] { grid-template-areas:'tree activity' 'detail side'; }
+  .dpt-team-main[data-collaboration] > .dpt-team-tree-card { grid-area:tree; }
+  .dpt-team-main[data-collaboration] > .dpt-team-activity { grid-area:activity; }
+  .dpt-team-main[data-collaboration] > .dpt-team-detail { grid-area:detail; align-self:start; }
+  .dpt-team-main[data-collaboration] > .dpt-team-side { grid-area:side; }
+  .dpt-team-main[data-collaboration]:not(:has(> .dpt-team-detail)) > .dpt-team-side { grid-column:1 / -1; }
+}
+.dpt-team-member-meta { display:block; color:var(--dpt-muted); font-size:11px; line-height:15px; }
+.dpt-team-member-label { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--dsw-alias-label-secondary); line-height:15px; }
+.dpt-team-member .dpt-context-rank-track { display:block; height:3px; margin-top:4px; }
+.dpt-team-activity-controls { margin-block:8px; }
+.dpt-team-filter { display:inline-flex; align-items:center; gap:5px; min-height:30px; border:1px solid var(--dpt-line); border-radius:7px; color:inherit; background:var(--dpt-entry); padding:2px 8px; cursor:pointer; }
+.dpt-team-filter[aria-pressed=true] { border-color:currentColor; background:var(--dpt-module); }
+.dpt-team-filter small { color:var(--dpt-muted); }
+.dpt-team :is(.dpt-team-timeline, .dpt-team-members) {
+  --team-list-cap:288px;
+  list-style:none; min-width:0; margin:0; padding:2px;
+  block-size:min(var(--team-list-cap), calc(var(--team-list-rows) * var(--team-row-size) + 4px));
+  max-block-size:var(--team-list-cap); overflow:auto; scrollbar-gutter:stable; overflow-anchor:none;
+}
+.dpt-team-members { --team-row-size:70px; }
+.dpt-team-tree-card > h2 + .dpt-team-members { margin-block-start:8px; }
+.dpt-team-timeline { --team-row-size:53px; display:grid; align-content:start; gap:2px; }
+.dpt-team-timeline button { display:grid; grid-template-columns:5ch minmax(0,1fr); align-content:center; min-height:36px; width:100%; gap:1px 8px; text-align:start; color:inherit; border:1px solid transparent; border-radius:7px; background:transparent; padding:4px 7px; cursor:pointer; }
+.dpt-team-activity-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:30px; margin-block-start:4px; }
+.dpt-team-activity-footer > p { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dpt-team-active-member { display:flex; align-items:center; gap:6px; min-width:0; max-width:44%; }
+.dpt-team-active-member strong { min-width:0; max-width:18ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.dpt-team-event-detail .dpt-team-head { margin:0; }
+.dpt-team-timeline button:hover, .dpt-team-timeline button[aria-pressed=true] { background:var(--dpt-module); }
+.dpt-team-timeline button[aria-pressed=true] { border-color:var(--dpt-accent); }
+.dpt-team-event-route { display:flex; flex-wrap:wrap; gap:2px 5px; align-items:baseline; min-width:0; overflow-wrap:anywhere; }
+.dpt-team-event-route .dpt-team-status { flex:none; margin-inline-end:2px; }
+.dpt-team-event-route strong { min-width:0; font-weight:500; }
+.dpt-team-event-summary { grid-column:2; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dpt-team-event-detail { display:grid; gap:8px; }
+.dpt-team-event-participants { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.dpt-team-event-party { display:grid; align-content:start; justify-items:start; gap:3px; padding:7px 8px; background:var(--dpt-module); border-radius:7px; overflow-wrap:anywhere; }
+.dpt-team .dpt-team-event-text { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; max-height:190px; }
+.dpt-team-event-detail [role=alert] { color:var(--dpt-danger); }
+.dpt-team-main:not([data-collaboration]):not(:has(> .dpt-team-side)) { grid-template-columns:minmax(0,1fr); }
+.dpt-team-detail > .dpt-team-who, .dpt-team .dpt-team-usage-card > .dpt-context-caption { margin-block-start:6px; }
+.dpt-team :is(.dpt-team-detail, .dpt-team-event-detail):focus-visible { outline:var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dpt-accent)); outline-offset:-2px; }
+.dpt-team-member { position:relative; padding-inline-start:min(calc(var(--depth) * 18px), 16%); }
+.dpt-team-member[data-child]::before { content:''; position:absolute; inset-inline-start:calc(min(var(--depth) * 18px, 16%) - 12px); top:0; height:22px; width:11px; border-inline-start:1px solid var(--dpt-line); border-bottom:1px solid var(--dpt-line); border-end-start-radius:4px; }
+.dpt-team-member button { display:flex; width:100%; align-items:flex-start; gap:8px; text-align:start; color:inherit; background:transparent; border:1px solid transparent; border-radius:8px; padding:5px 7px; cursor:pointer; }
+.dpt-team-member button > .dpt-team-status { line-height:18px; }
+.dpt-team-member button > .dpt-team-node-icon { align-self:center; }
+.dpt-team-member button:hover { background:var(--dpt-module); }
+.dpt-team-member button[aria-pressed=true] { border-color:color-mix(in srgb,var(--dpt-accent) 40%,transparent); background:color-mix(in srgb,var(--dpt-accent) 8%,var(--dpt-entry)); }
+.dpt-team-identity { flex:1; min-width:0; line-height:18px; overflow-wrap:anywhere; }
+.dpt-team-node-icon { display:grid; place-items:center; flex:0 0 26px; height:26px; border-radius:7px; color:var(--dpt-accent); background:var(--dpt-module); }
+.dpt .dpt-team-search { flex:1 1 110px; min-width:0; }
+.dpt-team-detail { container: dpt-team-detail / inline-size; }
+.dpt-team .dpt-team-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:10px 0 0; }
+.dpt-team-facts .dpt-team-fact-wide { grid-column:1 / -1; }
+@container dpt-team-detail (min-width: 368px) {
+  .dpt-team .dpt-team-facts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .dpt-team-fact-wide { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); align-items:baseline; gap:8px; }
+}
+.dpt-team-facts dd { font-weight:500; }
+.dpt-team-usage-card .dpt-team-meter { margin-block:10px; }
+.dpt-team .dpt-team-usage-rows { margin:0; }
+.dpt-team-usage-rows > div { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(5ch,auto); align-items:baseline; column-gap:8px; border-top:1px solid var(--dpt-line); padding-block:5px; }
+.dpt-team-usage-rows dt { display:flex; align-items:baseline; gap:6px; min-width:0; overflow-wrap:anywhere; }
+.dpt-team-usage-rows dt::before { content:''; flex:0 0 7px; height:7px; border-radius:50%; background:var(--team-color); }
+.dpt-team-usage-rows dd { text-align:end; white-space:nowrap; font-size:12px; }
+.dpt-team-usage-rows dd:last-child { font-weight:600; }
+.dpt-team-who strong, .dpt-team-task { overflow-wrap:anywhere; }
+.dpt-team-board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.dpt-team-lane { border-top:3px solid var(--team-color); padding-top:7px; }
+.dpt-team-lane-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-block-end:6px; }
+.dpt-team-lane ul { list-style:none; padding:0; max-height:240px; overflow:auto; }
+.dpt-team-task { border-top:1px solid var(--dpt-line); padding-block:7px; }
+.dpt-team-task small { display:block; color:var(--dsw-alias-label-secondary); }
+@container (max-width: 660px) {
+  .dpt-team, .dpt-team-main, .dpt-team-side, .dpt-team-summary { gap:10px; }
+  .dpt-team-summary, .dpt-team-main, .dpt-team-board { grid-template-columns:minmax(0,1fr); }
+  .dpt-team :is(.dpt-team-timeline, .dpt-team-members) { --team-list-cap:310px; }
+}
+`
+    const teamStatuses = {
+      running: ['teamRunning', chartColor.green], inactive: ['teamInactive', chartColor.neutral],
+      unavailable: ['teamUnavailable', chartColor.amber], corrupt: ['teamCorrupt', chartColor.coral],
+      unsupported: ['teamUnsupported', chartColor.violet], unknown: ['teamUnknown', chartColor.blue],
+    }
+    const taskColumns = [['pending', 'teamPending', chartColor.neutral], ['in_progress', 'teamInProgress', chartColor.blue], ['completed', 'teamCompleted', chartColor.green]]
+    function teamStatus(status, t, count) {
+      const [label, color] = teamStatuses[status] ?? teamStatuses.unknown
+      return h('span', { className: 'dpt-team-status', style: { '--team-color': color } }, t(label), count != null && h('strong', null, analysisNumber(count)))
+    }
+
+    function teamTokenDistribution(members, t) {
+      const known = members.filter(member => Number.isSafeInteger(member.tokens) && member.tokens >= 0)
+      const ranked = known.filter(member => member.tokens > 0).sort((a, b) => b.tokens - a.tokens)
+      const total = ranked.reduce((sum, member) => sum + member.tokens, 0)
+      const segments = ranked.slice(0, 4).map((member, index) => ({ id: member.id, name: member.name, value: member.tokens, color: rankedChartColors[index] }))
+      if (ranked.length > segments.length) segments.push({ id: null, name: t('teamOthers'), color: chartColor.neutral,
+        value: ranked.slice(segments.length).reduce((sum, member) => sum + member.tokens, 0) })
+      return { known: known.length, total, segments }
+    }
+
+    function TeamUsage({ distribution, memberCount, t }) {
+      const { known, total, segments } = distribution
+      if (!total || !Number.isSafeInteger(total)) return h('section', { className: 'dpt-context-card dpt-team-usage-card', 'aria-label': t('teamUsage') },
+        h('h2', null, t('teamUsage')), h('p', { className: 'dpt-context-note' }, t(total === 0 && known > 0 ? 'contextCostZeroTokens' : 'teamUsageNoData')))
+      return h('section', { className: 'dpt-context-card dpt-team-usage-card', 'aria-label': t('teamUsage') }, h('h2', null, t('teamUsage')),
+        h('p', { className: 'dpt-context-caption' }, t('teamCoverage', { known, total: memberCount, tokens: formatTokens(total) })),
+        h('div', { className: 'dpt-team-meter', 'aria-hidden': true }, segments.map(item => h('span', { key: item.id ?? 'others', style: { flex: item.value, background: item.color } }))),
+        h('dl', { className: 'dpt-team-usage-rows' }, segments.map(item => h('div', { key: item.id ?? 'others', style: { '--team-color': item.color } },
+          h('dt', null, h('span', null, item.name)), h('dd', null, `${analysisNumber(item.value)} Token`), h('dd', null, contextShare(item.value / total))))))
+    }
+
+    const teamEventKinds = {
+      message: ['teamMessage', chartColor.blue],
+      report: ['teamReport', chartColor.teal],
+      delegation: ['teamDelegation', chartColor.amber],
+    }
+    const teamEventKey = event => `${event.sourceId}:${event.seq}`
+    const teamMemberLabel = member => member?.title || member?.description || member?.name
+
+    function focusTeamCard(card, scroll = false) {
+      if (!card) return
+      card.focus({ preventScroll: true })
+      if (scroll) card.scrollIntoView({ block: 'nearest' })
+    }
+
+    function TeamEventDetail({ event, byId, sessionId, t, navigation, onFilterMember, onClose, detailRef, cache }) {
+      const key = teamEventKey(event)
+      const [state, setState] = useState(() => cache.event?.key === key ? { value: cache.event.value } : null)
+      const [attempt, retry] = useState(0)
+      const { sourceId, seq } = event
+      useEffect(() => {
+        if (cache.event?.key === key) return
+        const controller = new AbortController()
+        request('agent-team', { action: 'event', sessionId, sourceId, seq }, controller.signal).then(value => {
+          if (controller.signal.aborted) return
+          cache.event = { key, value }
+          setState({ value })
+        }).catch(error => {
+          if (!controller.signal.aborted) setState({ error: error.message })
+        })
+        return () => controller.abort()
+      }, [cache, key, sessionId, sourceId, seq, attempt])
+      const date = asDate(event.time)
+      const [label, color] = teamEventKinds[event.kind]
+      const origin = byId.get(event.sourceId)
+      const party = (label, id) => {
+        const member = byId.get(id)
+        return h('div', { className: 'dpt-team-event-party' }, h('span', { className: 'dpt-context-caption' }, t(label)),
+          h('strong', null, teamMemberLabel(member) ?? id ?? '—'), member && button(t('teamFilterMember'), () => onFilterMember(id), { 'aria-label': `${t('teamFilterMember')} · ${teamMemberLabel(member)}` }))
+      }
+      return h('section', { className: 'dpt-context-card dpt-team-event-detail', 'aria-label': t('teamActivityDetail'), ref: detailRef, tabIndex: -1 },
+        h('div', { className: 'dpt-team-head' }, h('h2', null, t('teamActivityDetail')), iconButton(t('close'), 'x', onClose)),
+        h('div', { className: 'dpt-team-who' },
+          h('span', { className: 'dpt-team-status', style: { '--team-color': color } }, t(label)),
+          date && h('time', { className: 'dpt-context-caption', dateTime: date.toISOString() }, formatTimestampDetails(date))),
+        h('div', { className: 'dpt-team-event-participants' }, party('teamFrom', event.fromId), party('teamTo', event.toId)),
+        !state && h('p', { className: 'dpt-context-caption', role: 'status' }, t('teamEventLoading')),
+        state?.error && h('div', { role: 'alert' }, state.error, ' ', button(t('retry'), () => { setState(null); retry(value => value + 1) })),
+        state?.value && h(React.Fragment, null,
+          state.value.truncated && h('span', { className: 'dpt-context-caption' }, t('teamEventExcerpt')),
+          h('p', { className: 'dpt-team-event-text' }, state.value.text || t('teamEventNoText'))),
+        origin?.canOpen && origin.id !== sessionId && h('div', null, button(t('teamEventSource'), () => navigation.openSession(origin.id), { icon: 'external-link' })))
+    }
+
+    function TeamActivity({ activity, byId, sessionId, view, updateView, onFilterMember, usage, t, navigation, cache }) {
+      const { kind, selectedKey, memberFilter } = view
+      const detailRef = useRef(null)
+      const focusDetail = useRef(false)
+      const timelineRef = useRef(null)
+      const activeFilterRef = useRef(null)
+      useLayoutEffect(() => { timelineRef.current.scrollTop = cache.scroll.events ?? 0 }, [cache])
+      const events = activity.events.filter(event => teamEventKinds[event.kind] && (!memberFilter || event.fromId === memberFilter || event.toId === memberFilter))
+      const visible = kind === 'all' ? events : events.filter(event => event.kind === kind)
+      const selected = activity.events.find(event => teamEventKey(event) === selectedKey && teamEventKinds[event.kind])
+      useLayoutEffect(() => {
+        if (!focusDetail.current) return
+        focusDetail.current = false
+        focusTeamCard(detailRef.current, true)
+      }, [selectedKey])
+      function openEvent(key) {
+        if (key === selectedKey) focusTeamCard(detailRef.current, true)
+        else {
+          focusDetail.current = true
+          updateView({ selectedKey: key })
+        }
+      }
+      function closeEvent() {
+        const trigger = timelineRef.current?.querySelector('button[aria-pressed="true"]') ?? activeFilterRef.current
+        focusTeamCard(trigger)
+        updateView({ selectedKey: null })
+      }
+      function clearMemberFilter() {
+        focusTeamCard(activeFilterRef.current)
+        onFilterMember(null)
+      }
+      const timeLabel = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      const filters = [['all', 'teamAll'], ...Object.entries(teamEventKinds).map(([key, [label]]) => [key, label])]
+      const coverage = t('teamEventCoverage', { shown: analysisNumber(visible.length), total: analysisNumber(activity.total) })
+      function count(key) {
+        if (memberFilter) return key === 'all' ? events.length : events.filter(event => event.kind === key).length
+        return key === 'all' ? activity.total : activity.counts?.[key]
+      }
+      const timeline = h('section', { className: 'dpt-context-card dpt-team-activity', 'aria-label': t('teamActivity') },
+        h('h2', null, t('teamActivity')),
+        h('div', { className: 'dpt-team-activity-controls' }, filters.map(([key, label]) =>
+          h('button', { type: 'button', key, className: 'dpt-team-filter', ref: kind === key ? activeFilterRef : undefined,
+            'aria-pressed': kind === key, onClick: () => updateView({ kind: key }) }, t(label), h('small', null, analysisNumber(count(key)))))),
+        h('ol', { className: 'dpt-team-timeline', ref: timelineRef, onScroll: event => { cache.scroll.events = event.currentTarget.scrollTop },
+          style: { '--team-list-rows': Math.max(1, activity.events.length) } }, visible.map(event => {
+          const key = teamEventKey(event)
+          const date = asDate(event.time)
+          const [label, color] = teamEventKinds[event.kind]
+          const from = teamMemberLabel(byId.get(event.fromId)) ?? event.fromId ?? '—'
+          const to = teamMemberLabel(byId.get(event.toId)) ?? event.toId ?? '—'
+          return h('li', { key }, h('button', { type: 'button', 'aria-pressed': key === selectedKey, onClick: () => openEvent(key) },
+            date ? h('time', { className: 'dpt-context-caption', title: formatTimestampDetails(date), dateTime: date.toISOString() }, timeLabel.format(date)) : h('span', null, '—'),
+            h('span', { className: 'dpt-team-event-route' }, h('span', { className: 'dpt-team-status', style: { '--team-color': color } }, t(label)), h('strong', null, from), '→', h('strong', null, to)),
+            event.summary && h('span', { className: 'dpt-context-caption dpt-team-event-summary', title: event.summary }, event.summary)))
+        }), !visible.length && h('li', { className: 'dpt-context-caption', role: 'status' }, t('teamNoEvents'))),
+        h('div', { className: 'dpt-team-activity-footer' },
+          h('p', { className: 'dpt-context-caption', role: 'status', title: coverage }, coverage),
+          memberFilter && h('div', { className: 'dpt-team-active-member' },
+            h('strong', { title: teamMemberLabel(byId.get(memberFilter)) }, teamMemberLabel(byId.get(memberFilter))),
+            iconButton(t('teamClearMember'), 'x', clearMemberFilter))),
+        activity.partial && h('p', { className: 'dpt-context-caption' }, t('teamEventPartial')))
+      return h(React.Fragment, null, timeline, (selected || usage) && h('div', { className: 'dpt-team-side' },
+        selected && h(TeamEventDetail, { key: selectedKey, event: selected, byId, sessionId, t, navigation, onFilterMember, onClose: closeEvent, detailRef, cache }), usage))
+    }
+
+    function TeamSnapshot({ team, sessionId, t, navigation, refresh, busy, error, view, updateView, cache }) {
+      const { selectedId, search, runningOnly } = view
+      const setMemberFilter = id => updateView({ memberFilter: id })
+      const membersRef = useRef(null)
+      useLayoutEffect(() => { membersRef.current.scrollTop = cache.scroll.members ?? 0 }, [cache])
+      const detailRef = useRef(null)
+      const focusDetail = useRef(false)
+      const { members, board, activity } = team
+      const byId = new Map(members.map(member => [member.id, member]))
+      const children = new Map()
+      const runningFirst = (a, b) => Number(b.status === 'running') - Number(a.status === 'running')
+      const counts = new Map()
+      let levels = 0
+      for (const member of members) {
+        if (!children.has(member.parentId)) children.set(member.parentId, [])
+        children.get(member.parentId).push(member)
+        counts.set(member.status, (counts.get(member.status) ?? 0) + 1)
+        levels = Math.max(levels, member.depth + 1)
+      }
+      const query = search.trim().toLocaleLowerCase()
+      const ordered = []
+      const stack = [...(children.get(null) ?? [])].reverse()
+      while (stack.length) {
+        const member = stack.pop()
+        const matches = !query || [member.name, member.title, member.description, member.model].some(value => value?.toLocaleLowerCase().includes(query))
+        if (matches && (!runningOnly || member.status === 'running')) ordered.push(member)
+        const direct = children.get(member.id)
+        if (direct) for (const child of direct.sort(runningFirst).reverse()) stack.push(child)
+      }
+      const active = byId.get(selectedId) ?? byId.get(sessionId) ?? members[0]
+      const parent = byId.get(active?.parentId)
+      const assigned = board?.tasks.filter(task => task.ownerId === active?.id) ?? []
+      const statusKeys = Object.keys(teamStatuses).filter(status => counts.has(status))
+      const collaboration = activity && (activity.events?.length || activity.partial || activity.total > 0) ? activity : null
+      const fact = (label, value, wide = false) => h('div', { key: label, className: wide ? 'dpt-team-fact-wide' : undefined }, h('dt', null, t(label)), h('dd', null, value))
+      const card = (key, ...content) => h('section', { className: 'dpt-context-card', 'aria-label': t(key) }, ...content)
+      useLayoutEffect(() => {
+        if (!focusDetail.current) return
+        focusDetail.current = false
+        focusTeamCard(detailRef.current, true)
+      }, [selectedId])
+      function showMember(member, event) {
+        if (event.currentTarget.closest('.dpt-team-main').getBoundingClientRect().width <= 660) {
+          if (active?.id === member.id) focusTeamCard(detailRef.current, true)
+          else focusDetail.current = true
+        }
+        updateView({ selectedId: member.id })
+      }
+      const running = counts.get('running') ?? 0
+      const distribution = teamTokenDistribution(members, t)
+      const tokenPeak = distribution.segments[0]?.value ?? 0
+      const memberColors = new Map(distribution.segments.map(segment => [segment.id, segment.color]))
+      const memberTree = h('section', { className: 'dpt-context-card dpt-team-tree-card', 'aria-label': t('teamTree') },
+        h('h2', null, t('teamTree')),
+        members.length > 1 && h('div', { className: 'dpt-team-tree-controls' },
+          h('button', { type: 'button', className: 'dpt-team-filter', 'aria-pressed': runningOnly, onClick: () => updateView({ runningOnly: !runningOnly }) }, t('teamRunningOnly'), h('small', null, analysisNumber(running))),
+          h('input', { type: 'search', className: 'dpt-team-search', value: search, placeholder: t('teamSearch'), 'aria-label': t('teamSearch'), onChange: event => updateView({ search: event.target.value }) })),
+        h('ul', { className: 'dpt-team-members', ref: membersRef, onScroll: event => { cache.scroll.members = event.currentTarget.scrollTop },
+          style: members.length > 1 ? { '--team-list-rows': members.length } : undefined }, ordered.map(member => {
+          const assignment = member.title || member.description
+          const metrics = [member.tokens != null && `${formatTokens(member.tokens)} Token`, member.steps > 0 && t('teamEventStep', { count: analysisNumber(member.steps) }), member.events > 0 && t('teamEventCount', { count: analysisNumber(member.events) }), member.model].filter(Boolean)
+          return h('li', { key: member.id, className: 'dpt-team-member', 'data-child': member.depth > 0 && !query ? '' : undefined, style: { '--depth': query ? 0 : member.depth } },
+            h('button', { type: 'button', 'aria-pressed': active?.id === member.id, onClick: event => showMember(member, event) },
+              h('span', { className: 'dpt-team-node-icon', 'aria-hidden': true }, h(Icon, { name: member.role === 'lead' ? 'layout-grid' : 'git-branch' })),
+              h('span', { className: 'dpt-team-identity' }, h('strong', null, member.name), member.id === sessionId && h('small', { className: 'dpt-context-caption' }, ' · ', t('teamCurrent')),
+                assignment && assignment !== member.name && h('small', { className: 'dpt-team-member-label', title: assignment }, assignment),
+                metrics.length > 0 && h('small', { className: 'dpt-team-member-meta' }, metrics.join(' · ')),
+                members.length > 1 && Number.isSafeInteger(member.tokens) && member.tokens > 0 && h('span', { className: 'dpt-context-rank-track', 'aria-hidden': true },
+                   h('span', { style: { width: `${member.tokens / tokenPeak * 100}%`, '--part': memberColors.get(member.id) ?? chartColor.neutral } }))),
+              teamStatus(member.status, t)))
+        }), !ordered.length && h('li', { className: 'dpt-context-caption', role: 'status' }, t('teamNoMatch'))),
+        members.length === 1 && !team.partial && !query && !runningOnly && h('p', { className: 'dpt-context-note' }, t('teamEmpty')))
+      const memberDetail = active && h('section', { className: 'dpt-context-card dpt-team-detail', 'aria-label': t('teamDetail'), ref: detailRef, tabIndex: -1 },
+        h('h2', null, t('teamDetail')),
+        h('div', { className: 'dpt-team-who' }, h('strong', null, active.name), teamStatus(active.status, t)),
+        h('dl', { className: 'dpt-team-facts' }, fact('teamRole', t(active.role === 'lead' ? 'teamLead' : 'teamChild')),
+          parent && fact('teamParent', parent.name), !parent && active.role !== 'lead' && fact('teamParent', t('teamPartialTop')),
+          fact('teamChildren', analysisNumber(children.get(active.id)?.length ?? 0)),
+          active.turns != null && fact('insightsTurns', analysisNumber(active.turns)), active.steps != null && fact('teamSteps', analysisNumber(active.steps)),
+          active.tokens != null && fact('contextCostTokenTitle', `${analysisNumber(active.tokens)} Token`),
+          active.events > 0 && fact('teamMemberEvents', analysisNumber(active.events)), active.model && fact('teamLastModel', active.model, true),
+          active.description && fact('teamDescription', active.description, true), active.title && active.title !== active.description && fact('teamTitle', active.title, true),
+          assigned.length > 0 && fact('teamAssigned', assigned.map(task => task.subject).join(' · '), true)),
+        h('div', { className: 'dpt-team-detail-actions' },
+          active.canOpen && active.id !== sessionId && button(t('teamOpen'), () => navigation.openSession(active.id), { icon: 'external-link' }),
+          collaboration && active.events > 0 && button(t('teamFilterMember'), () => setMemberFilter(active.id))))
+      const taskBoard = board && (board.enabled || board.tasks.length > 0 || board.partial) && card('teamTasks',
+        h('div', { className: 'dpt-team-head' }, h('h2', null, t('teamTasks'))),
+        board.partial && h('p', { className: 'dpt-context-caption' }, t('teamBoardPartial')),
+        board.tasks.length ? h('div', { className: 'dpt-team-board' }, taskColumns.map(([status, label, color]) => {
+          const tasks = board.tasks.filter(task => task.status === status)
+          return h('div', { className: 'dpt-team-lane', key: status, style: { '--team-color': color } },
+            h('div', { className: 'dpt-team-lane-head' }, h('h3', null, t(label)), h('span', { className: 'dpt-context-caption' }, analysisNumber(tasks.length))),
+            h('ul', null, tasks.map(task => h('li', { key: task.id, className: 'dpt-team-task' }, task.subject,
+              h('small', null, [teamMemberLabel(byId.get(task.ownerId)) ?? task.ownerName ?? (task.ownerId || t('teamUnassigned')), status === 'pending' && task.ready === false && t('teamBlocked')].filter(Boolean).join(' · '))))))
+        })) : h('p', { className: 'dpt-context-caption' }, t('teamTaskEmpty')))
+      const usage = members.length > 1 && h(TeamUsage, { distribution, memberCount: members.length, t })
+      return h(React.Fragment, null,
+        card('teamOverview', h('div', { className: 'dpt-team-head dpt-team-overview-head' }, h('h2', null, t('teamOverview')),
+          error && h('span', { className: 'dpt-team-refresh-error', role: 'alert', title: error }, error),
+          iconButton(t('teamRefresh'), 'refresh-cw', refresh, { 'aria-disabled': busy || undefined, 'aria-busy': busy || undefined, iconClass: busy ? 'dpt-spin' : '' })),
+          h('div', { className: 'dpt-team-summary' },
+            h('dl', null, [['teamMembers', members.length], ['teamRunning', running], ['teamLevels', levels], ['teamActivity', activity?.total]].filter(([, n]) => n != null).map(([label, n]) => fact(label, analysisNumber(n)))),
+            h('div', { className: 'dpt-team-status-summary' }, h('span', { className: 'dpt-context-caption' }, t('teamStatus')),
+              h('div', { className: 'dpt-team-meter', 'aria-hidden': true }, statusKeys.map(status => h('span', { key: status, style: { flex: counts.get(status), background: teamStatuses[status][1] } }))),
+              h('div', { className: 'dpt-team-state-key' }, statusKeys.map(status => h(React.Fragment, { key: status }, teamStatus(status, t, counts.get(status))))))),
+          team.partial && h('p', { className: 'dpt-context-note' }, t('teamPartial'))),
+        h('div', { className: 'dpt-team-main', 'data-collaboration': collaboration ? '' : undefined },
+          memberTree,
+          collaboration ? h(React.Fragment, null, memberDetail,
+            h(TeamActivity, { activity: collaboration, byId, sessionId, view, updateView, onFilterMember: setMemberFilter, usage, t, navigation, cache }))
+            : active && h('div', { className: 'dpt-team-side' }, memberDetail, usage)),
+        !collaboration && !active && usage,
+        taskBoard)
+    }
+
+    const TEAM_REFRESH_MS = 10000
+    const TEAM_VIEW_CACHE_SIZE = 16
+    const teamCacheFor = sessionId => ({
+      view: { selectedId: sessionId, search: '', runningOnly: false, memberFilter: null, kind: 'all', selectedKey: null },
+      scroll: {},
+    })
+
+    function TeamWarmer({ sessionId, teamViews }) {
+      // Warm the team read while the conversation is idle so the first open usually paints at once.
+      useEffect(() => {
+        if (typeof sessionId !== 'string' || !sessionId || teamViews.get(sessionId)?.team) return undefined
+        const controller = new AbortController()
+        let cancelled = false
+        const timer = setTimeout(async () => {
+          if (cancelled || document.hidden || teamViews.get(sessionId)?.team) return
+          try {
+            const team = await request('agent-team', { action: 'get', sessionId }, controller.signal)
+            if (cancelled) return
+            const cache = teamViews.get(sessionId) ?? teamCacheFor(sessionId)
+            cache.team = team
+            cache.updatedAt = Date.now()
+            teamViews.delete(sessionId)
+            teamViews.set(sessionId, cache)
+            while (teamViews.size > TEAM_VIEW_CACHE_SIZE) teamViews.delete(teamViews.keys().next().value)
+          } catch {
+            // The tab reports its own failures; a background warm-up stays silent.
+          }
+        }, 1200)
+        return () => { cancelled = true; controller.abort(); clearTimeout(timer) }
+      }, [sessionId, teamViews])
+      return null
+    }
+
+    function AgentTeamPanel({ sessionId, navigation, t, teamViews }) {
+      // The host renders only the selected conversation view. Keep a bounded record per requested session.
+      const [cache] = useState(() => teamViews.get(sessionId) ?? teamCacheFor(sessionId))
+      const [view, setView] = useState(cache.view)
+      const [state, setState] = useState(() => ({ team: cache.team, busy: !cache.team }))
+      const panelRef = useRef(null)
+      const loadRef = useRef(null)
+      const hasTeam = Boolean(state.team)
+      useLayoutEffect(() => {
+        teamViews.delete(sessionId)
+        teamViews.set(sessionId, cache)
+        if (teamViews.size > TEAM_VIEW_CACHE_SIZE) teamViews.delete(teamViews.keys().next().value)
+      }, [teamViews, sessionId, cache])
+      useLayoutEffect(() => { cache.view = view }, [cache, view])
+      useLayoutEffect(() => {
+        if (!hasTeam) return
+        const panel = panelRef.current
+        const scroller = scrollContainerFor(panel)
+        if (!scroller) return
+        if (cache.scroll.view != null) scroller.scrollTop = cache.scroll.view
+        const save = () => { if (panel.isConnected) cache.scroll.view = scroller.scrollTop }
+        const scrollTarget = scroller === document.scrollingElement ? document : scroller
+        scrollTarget.addEventListener('scroll', save, { passive: true })
+        return () => {
+          save()
+          scrollTarget.removeEventListener('scroll', save)
+        }
+      }, [cache, hasTeam])
+      useEffect(() => {
+        const controller = new AbortController()
+        let timer, fetching = false
+        function schedule(delay) {
+          timer = setTimeout(load, delay)
+        }
+        async function load(force = false) {
+          if (fetching || controller.signal.aborted || document.hidden) return
+          clearTimeout(timer)
+          const remaining = cache.updatedAt == null ? 0 : cache.updatedAt + TEAM_REFRESH_MS - Date.now()
+          if (!force && remaining > 0) {
+            schedule(Math.min(remaining, TEAM_REFRESH_MS))
+            return
+          }
+          fetching = true
+          setState(previous => ({ ...previous, busy: true }))
+          try {
+            const team = await request('agent-team', { action: 'get', sessionId }, controller.signal)
+            if (controller.signal.aborted) return
+            cache.team = team
+            cache.updatedAt = Date.now()
+            setState({ team, busy: false })
+          } catch (error) {
+            if (controller.signal.aborted) return
+            if ([401, 403, 404].includes(error.status)) {
+              delete cache.team
+              delete cache.event
+              delete cache.updatedAt
+            }
+            setState({ team: cache.team, error: error.message, busy: false })
+          } finally {
+            fetching = false
+            if (!controller.signal.aborted) schedule(TEAM_REFRESH_MS)
+          }
+        }
+        const onVisibility = () => load()
+        loadRef.current = load
+        load()
+        document.addEventListener('visibilitychange', onVisibility)
+        return () => {
+          loadRef.current = null
+          controller.abort()
+          clearTimeout(timer)
+          document.removeEventListener('visibilitychange', onVisibility)
+        }
+      }, [sessionId, cache])
+      const refresh = () => loadRef.current?.(true)
+      const updateView = patch => setView(previous => ({ ...previous, ...patch }))
+      return h('section', { ref: panelRef, className: 'dpt dpt-context-view', 'aria-label': t('teamTab') }, h('style', null, css + contextStyles + teamStyles),
+        h('div', { className: 'dpt-team' }, state.team
+          ? h(TeamSnapshot, { ...state, sessionId, t, navigation, refresh, view, updateView, cache })
+          : state.error ? h('div', { role: 'alert' }, state.error, ' ', button(t('retry'), refresh))
+            : h('p', { role: 'status' }, t('teamLoad'))))
+    }
+    function ConversationTeam(props) { return h(AgentTeamPanel, { key: props.sessionId, ...props }) }
+
     function PowerToolsIcon({ size = 16 }) {
       return h(Icon, { name: 'layout-grid', size })
     }
@@ -4654,6 +5675,7 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.register(SESSION_LOCALE, sessionLocales), 'PowerTools session translations')
         const t = ctx.locale.bind(SESSION_LOCALE)
         const refresh = () => ctx.sessions.refresh()
+        const teamViews = new Map()
         const panelProps = () => ({ navigation: ctx.uiWorkspace, refresh })
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL, locale: SESSION_LOCALE, inject: panelProps }, PowerTools))
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({ name: 'plugins.bundle.config', key: PANEL, locale: SESSION_LOCALE, inject: panelProps }, PowerToolsConfig))
@@ -4694,9 +5716,16 @@ window.__ModuleLoader__.load({
           },
         }), 'PowerTools session deletion menu')
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL, order: 20, label: '工具箱' }, PowerToolsIcon))
+        ctx.slots.inject('conversation.view', () => ctx.slots.register({
+          name: 'conversation.view', id: `${PANEL}.context`, order: 120, locale: SESSION_LOCALE, label: () => t('contextTab'),
+        }, ConversationContext))
+        ctx.slots.inject('conversation.view', () => ctx.slots.register({
+          name: 'conversation.view', id: `${PANEL}.team`, order: 121, locale: SESSION_LOCALE, label: () => t('teamTab'),
+          inject: () => ({ navigation: ctx.uiWorkspace, teamViews }),
+        }, ConversationTeam))
         ctx.slots.inject('conversation.input.activity', () => ctx.slots.register({
           name: 'conversation.input.activity', id: PANEL, order: 15,
-          inject: sessionId => ({ sessionId }),
+          inject: sessionId => ({ sessionId, teamViews }),
         }, EnhanceSlot))
       },
     }

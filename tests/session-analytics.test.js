@@ -307,6 +307,13 @@ test('timeline uses the first 5000 owned events for totals and the newest 5000 f
   assert.deepEqual(detail.usage, { totalTokens: 3 })
   assert.equal(detail.tokenBreakdown.totalTokens, 3)
   assert.deepEqual(detail.timingBreakdown, { totalMs: 4, toolMs: 0, otherMs: 4 })
+  const costs = await operations({ action: 'costs', sessionId: 'child' })
+  // The selected session's cumulative charts also include activity beyond the timeline budget.
+  assert.equal(costs.tokenBreakdown.totalTokens, 53)
+  assert.deepEqual(costs.timingBreakdown, { totalMs: 6, toolMs: 0, otherMs: 6 })
+  assert.equal(costs.cacheReadsComplete, false)
+  assert.equal(costs.timedTurns, 2)
+  assert.equal(costs.turns, 2)
 })
 
 test('timeline includes session tool counts and only returns message text on an explicit event read', async () => {

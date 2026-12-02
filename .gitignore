@@ -3,3 +3,6 @@
 *.tgz
 .DS_Store
 .npmrc
+
+# Local verification screenshots
+/artifacts/

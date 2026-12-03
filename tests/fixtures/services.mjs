@@ -57,7 +57,12 @@ const server = createServer(async (request, response) => {
     { type: 'message_delta', delta: { stop_reason: tool ? 'tool_use' : 'end_turn' }, usage: { output_tokens: overviewSample ? 1500 : contextTurn ? 256 : 10 } },
     { type: 'message_stop' },
   ]
+  const encodeEvents = events => events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('')
   response.writeHead(200, { 'content-type': 'text/event-stream' })
-  response.end(events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''))
+  if (contextTurn?.streamPauseMs) {
+    response.write(encodeEvents(events.splice(0, 3)))
+    await new Promise(resolve => setTimeout(resolve, contextTurn.streamPauseMs))
+  }
+  response.end(encodeEvents(events))
 })
 server.listen(port, '127.0.0.1', () => process.stdout.write(`${server.address().port}\n`))

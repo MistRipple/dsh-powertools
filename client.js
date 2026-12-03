@@ -15,6 +15,19 @@ window.__ModuleLoader__.load({
         teamEventStep: '{count} steps', teamEventCount: '{count} events', teamMemberEvents: 'Participation', teamLastModel: 'Last model', teamSteps: 'Steps',
         teamUsage: 'Token usage by member', teamUsageNoData: 'No verifiable member token usage yet.', teamCoverage: '{known} of {total} members reported · {tokens} tokens', teamOthers: 'Other members',
         teamTab: 'Agent team', teamOverview: 'Team overview', teamTree: 'Member hierarchy', teamDetail: 'Member details', teamTasks: 'Shared tasks',
+        trajectoryTab: 'Trajectory', trajectoryMode: 'Trajectory view', trajectoryReadable: 'Readable view', trajectoryOriginal: 'Original DSH view',
+        trajectoryLoading: 'Loading trajectory…', trajectoryUnavailable: 'Trajectory data is unavailable.', trajectoryEmpty: 'There are no recorded steps yet.',
+        trajectoryTurn: 'Turn {n}', trajectoryOther: 'Activity outside a turn', trajectorySteps: '{count} steps', trajectoryCalls: '{count} tool calls',
+        trajectoryQuestion: 'User message', trajectorySteering: 'Follow-up instruction', trajectoryStep: 'Step {n}', trajectoryReply: 'Model reply',
+        trajectoryWorking: 'In progress', trajectoryDone: 'Completed', trajectoryFailed: 'Failed', trajectoryStopped: 'Stopped', trajectoryBlocked: 'Blocked',
+        trajectoryIncomplete: 'Partial record', trajectoryMaxTokens: 'Output limit reached', trajectoryReasoning: 'Reasoning details',
+        trajectoryTool: 'Tool call', trajectoryRequestDetail: 'Model request details', trajectorySubcalls: 'Nested calls ({count})',
+        trajectoryAssistantDetail: 'Assistant step details', trajectoryPromptDetail: 'Prompt and tools', trajectoryInspectError: 'Could not open this record’s details.',
+        trajectoryCompactionDetail: 'Compaction details',
+        trajectoryRead: 'Read file', trajectoryGlob: 'Find files', trajectoryGrep: 'Search text', trajectoryWrite: 'Write file', trajectoryEdit: 'Edit file',
+        trajectoryAttachments: 'Attachments: {count}', trajectoryContext: 'Context update', trajectoryCompaction: 'Context compaction',
+        trajectoryShowOlder: 'Show earlier records', trajectoryLoadOlder: 'Load earlier records', trajectoryLoadingOlder: 'Loading earlier records…',
+        trajectoryLoadError: 'Could not load earlier records.', trajectoryFocusMissing: 'This call is outside the records shown.',
         teamMembers: 'Members', teamLevels: 'Levels', teamStatus: 'Member status', teamRunning: 'Running', teamInactive: 'Inactive', teamUnknown: 'Unknown',
         teamUnavailable: 'Unavailable', teamCorrupt: 'Invalid record', teamUnsupported: 'Unsupported', teamLead: 'Lead agent', teamChild: 'Subagent', teamCurrent: 'This session',
         teamTitle: 'Conversation', teamParent: 'Parent agent', teamChildren: 'Direct reports', teamRole: 'Role', teamOpen: 'Open conversation', teamRefresh: 'Refresh team', teamLoad: 'Loading team…',
@@ -88,6 +101,19 @@ window.__ModuleLoader__.load({
         teamEventStep: '{count} 步', teamEventCount: '{count} 条事件', teamMemberEvents: '参与协作', teamLastModel: '最近使用模型', teamSteps: '步骤',
         teamUsage: '成员 Token 分布', teamUsageNoData: '暂无可核对的成员 Token 用量。', teamCoverage: '{known}/{total} 位成员有用量记录 · 合计 {tokens} Token', teamOthers: '其他成员',
         teamTab: '编队', teamOverview: '编队概况', teamTree: '成员关系', teamDetail: '成员详情', teamTasks: '共享任务',
+        trajectoryTab: '轨迹', trajectoryMode: '轨迹视图', trajectoryReadable: '易读视图', trajectoryOriginal: 'DSH 原始视图',
+        trajectoryLoading: '正在读取轨迹…', trajectoryUnavailable: '轨迹数据暂时无法读取。', trajectoryEmpty: '还没有执行记录。',
+        trajectoryTurn: '第 {n} 轮', trajectoryOther: '轮次外的活动', trajectorySteps: '{count} 步', trajectoryCalls: '{count} 次工具调用',
+        trajectoryQuestion: '用户消息', trajectorySteering: '补充指令', trajectoryStep: '步骤 {n}', trajectoryReply: '模型回复',
+        trajectoryWorking: '进行中', trajectoryDone: '已完成', trajectoryFailed: '失败', trajectoryStopped: '已停止', trajectoryBlocked: '受阻',
+        trajectoryIncomplete: '部分记录', trajectoryMaxTokens: '达到输出上限', trajectoryReasoning: '推理详情',
+        trajectoryTool: '工具调用', trajectoryRequestDetail: '模型请求详情', trajectorySubcalls: '子调用（{count}）',
+        trajectoryAssistantDetail: '助手步骤详情', trajectoryPromptDetail: '提示词与工具', trajectoryInspectError: '无法打开这条记录的详情。',
+        trajectoryCompactionDetail: '压缩详情',
+        trajectoryRead: '读取文件', trajectoryGlob: '查找文件', trajectoryGrep: '搜索文本', trajectoryWrite: '写入文件', trajectoryEdit: '编辑文件',
+        trajectoryAttachments: '{count} 个附件', trajectoryContext: '上下文更新', trajectoryCompaction: '上下文压缩',
+        trajectoryShowOlder: '显示更早记录', trajectoryLoadOlder: '加载更早记录', trajectoryLoadingOlder: '正在加载更早记录…',
+        trajectoryLoadError: '无法加载更早记录。', trajectoryFocusMissing: '当前记录范围内未找到此调用。',
         teamMembers: '成员数', teamLevels: '编队层级', teamStatus: '成员状态', teamRunning: '运行中', teamInactive: '未运行', teamUnknown: '状态未知',
         teamUnavailable: '不可用', teamCorrupt: '记录异常', teamUnsupported: '暂不支持', teamLead: '主 Agent', teamChild: '子 Agent', teamCurrent: '当前会话',
         teamTitle: '会话名称', teamParent: '上级 Agent', teamChildren: '直属成员', teamRole: '角色', teamOpen: '打开成员会话', teamRefresh: '刷新编队', teamLoad: '正在读取编队…',
@@ -5703,6 +5729,677 @@ window.__ModuleLoader__.load({
     }
     function ConversationTeam(props) { return h(AgentTeamPanel, { key: props.sessionId, ...props }) }
 
+    const TRAJECTORY_SLOT = 'conversation.view'
+    const TRAJECTORY_MODE_KEY = `${PANEL}.trajectory-mode`
+    const TRAJECTORY_PAGE_SIZE = 12
+    const trajectoryStyles = `
+.dpt-trajectory-frame { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-block-size: 0; min-inline-size: 0; max-inline-size: 100%; isolation: isolate; container: dpt-trajectory / inline-size; }
+.dpt-trajectory-body { min-block-size: 0; min-inline-size: 0; overflow: hidden; }
+.dpt-trajectory-body[data-readable] {
+  display: flex; position: relative;
+  --dpt-split-top: 6px;
+  --dpt-split-inset: clamp(8px, 1.4cqi, 14px);
+  --dpt-split-gap: 10px;
+  --dpt-split-bottom: min(calc(var(--dsh-composer-height, 152px) + 12px), 55%);
+  --dpt-split-radius: var(--dsw-radius-xl, 12px);
+  --dpt-inspector-line: var(--dsw-alias-border-l2);
+  --dpt-inspector-canvas: var(--dsw-alias-bg-base);
+  --dpt-inspector-surface: var(--dsw-alias-bg-layer-1);
+  --dpt-inspector-hover: var(--dsw-alias-interactive-bg-hover);
+  --dpt-inspector-ink: var(--dsw-alias-label-primary);
+  --dpt-inspector-accent: var(--dsw-alias-state-business-primary);
+}
+.dpt-trajectory-native-inspector {
+  position: absolute; inset: var(--dpt-split-top) 0 var(--dpt-split-bottom); pointer-events: none;
+  container: dpt-trajectory-available / size;
+}
+.dpt-trajectory-native-inspector[data-staged] { visibility: hidden; }
+.dpt-trajectory-native-inspector[data-staged] * { pointer-events: none !important; }
+/* Keep the native ledger measurable for selection and virtualization. Only the aside is interactive. */
+.dpt-trajectory-native-inspector > div > :not(:has([data-trajectory-scroll])) { display: none; }
+.dpt-trajectory-native-inspector > div, .dpt-trajectory-native-inspector div:has(> [data-trajectory-scroll]) { background: transparent; }
+.dpt-trajectory-native-inspector [data-trajectory-scroll] { visibility: hidden; }
+.dpt-trajectory-native-inspector [data-trajectory-scroll] + aside {
+  --dsh-trajectory-bottom-clearance: 0px;
+  box-sizing: border-box; pointer-events: auto; width: clamp(344px, 42%, 480px);
+  max-width: calc(100% - 304px); margin-inline-end: var(--dpt-split-inset);
+  border: 1px solid var(--dpt-inspector-line); border-radius: var(--dpt-split-radius);
+  background: var(--dpt-inspector-surface);
+  container: dpt-trajectory-inspector / inline-size;
+}
+.dpt-trajectory-native-inspector aside > div:has(+ [role='tablist']) { min-height: 44px; padding-inline: 12px; }
+.dpt-trajectory-native-inspector [role='tablist'] { height: 38px; padding-inline: 6px; gap: 2px; }
+.dpt-trajectory-native-inspector [role='tab'] { padding-inline: 10px; border-radius: 6px 6px 0 0; }
+.dpt-trajectory-native-inspector [role='tab'][aria-selected='true'] { background: var(--dpt-inspector-hover); }
+.dpt-trajectory-native-inspector [role='tabpanel'] { scrollbar-gutter: stable; border-end-start-radius: inherit; border-end-end-radius: inherit; }
+
+/* Keep the outer panel fixed. Overview cards share its height, and each card body
+   owns its vertical scroll when its content exceeds the space it receives. */
+.dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-overview'] {
+  display: flex; flex-direction: column; box-sizing: border-box;
+  overflow: clip; padding: 10px;
+}
+.dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-overview'] > div:has(> section > [data-summary-scroll-region]) {
+  display: flex; flex: 1 1 0; flex-direction: column; gap: 8px;
+  overflow: clip; min-block-size: 0;
+}
+.dpt-trajectory-native-inspector :is([aria-labelledby='trajectory-detail-overview'] > dl, section:has(> [data-summary-scroll-region]), [aria-labelledby='trajectory-detail-output'] section[aria-label]) {
+  min-inline-size: 0; background: var(--dpt-inspector-canvas);
+  border: 1px solid var(--dpt-inspector-line); border-radius: var(--dsw-radius-md, 8px);
+}
+.dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-overview'] > dl { margin: 0 0 8px; padding: 6px 0; }
+.dpt-trajectory-native-inspector dl > div { align-items: baseline; }
+.dpt-trajectory-native-inspector dl dd { white-space: normal; overflow-wrap: anywhere; }
+.dpt-trajectory-native-inspector section:has(> [data-summary-scroll-region]) {
+  min-block-size: 34px; max-block-size: max-content; padding: 0;
+}
+.dpt-trajectory-native-inspector section:has(> [data-summary-scroll-region]) > h3,
+.dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-output'] section[aria-label] > header {
+  align-items: center; min-height: 32px; height: auto; padding: 4px 10px;
+  color: var(--dpt-inspector-ink); background: transparent; border-block-end: 1px solid var(--dpt-inspector-line);
+}
+.dpt-trajectory-native-inspector h3:has(+ [data-summary-scroll-region]) > button:first-child {
+  flex: 1; min-width: 0; min-height: 24px; justify-content: space-between; border-radius: 4px;
+}
+.dpt-trajectory-native-inspector h3:has(+ [data-summary-scroll-region]) > button:hover { color: var(--dpt-inspector-accent); }
+.dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-overview'] [data-summary-scroll-region] {
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  overflow: auto; overscroll-behavior: contain; mask-image: none;
+}
+.dpt-trajectory-native-inspector section > [data-summary-scroll-region] {
+  padding-block: 4px 8px; background: transparent;
+}
+.dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-output'] > div:has(> section[aria-label]) { gap: 8px; padding: 10px; }
+.dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-output'] section[aria-label] { padding-block-end: 6px; }
+@container dpt-trajectory-inspector (width <= 360px) {
+  .dpt-trajectory-native-inspector [role='tab'] { padding-inline: 8px; }
+  .dpt-trajectory-native-inspector dl > div { grid-template-columns: minmax(0, 2fr) minmax(0, 4fr); gap: 8px; }
+}
+@container dpt-trajectory-available (block-size <= 360px) {
+  .dpt-trajectory-native-inspector aside > div:has(+ [role='tablist']) { min-height: 36px; height: 36px; }
+  .dpt-trajectory-native-inspector [role='tablist'] { height: 32px; }
+  .dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-overview'] { padding: 6px; }
+  .dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-overview'] > dl { margin-bottom: 4px; padding-block: 2px; }
+  .dpt-trajectory-native-inspector [aria-labelledby='trajectory-detail-overview'] > div:has(> section > [data-summary-scroll-region]) { gap: 4px; }
+  .dpt-trajectory-native-inspector section:has(> [data-summary-scroll-region]) { min-block-size: 24px; }
+  .dpt-trajectory-native-inspector section:has(> [data-summary-scroll-region]) > h3 { min-height: 26px; padding-block: 2px; }
+  .dpt-trajectory-native-inspector section > [data-summary-scroll-region] { padding-block: 2px 4px; }
+}
+.dpt-trajectory-inspect-error {
+  position: absolute; inset-block: 0; inset-inline-end: var(--dpt-split-inset);
+  box-sizing: border-box; inline-size: min(344px, calc(100% - 2 * var(--dpt-split-inset)));
+  padding: 12px; display: grid; align-content: start; gap: 8px; overflow: auto; overflow-wrap: anywhere; pointer-events: auto;
+  background: var(--dpt-inspector-surface); border: 1px solid var(--dpt-inspector-line); border-radius: var(--dpt-split-radius);
+}
+.dpt-trajectory-inspect-error .dpt-button { white-space: normal; }
+@container dpt-trajectory (width <= 720px) {
+  .dpt-trajectory-body[data-inspecting] > .dpt-trajectory-list { visibility: hidden; }
+  .dpt-trajectory-native-inspector [data-trajectory-scroll] + aside {
+    position: absolute; inset: 0 8px; margin: 0; width: auto !important; max-width: none;
+  }
+  .dpt-trajectory-native-inspector aside > [role='separator'] { display: none; }
+}
+.dpt.dpt-trajectory-toolbar, .dpt.dpt-trajectory { padding-inline: clamp(8px, 3cqi, 32px); overflow-wrap: anywhere; }
+.dpt.dpt-trajectory-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding-block: 14px 6px; }
+.dpt.dpt-trajectory-toolbar h2 { font-size: 15px; font-weight: 600; }
+.dpt-trajectory-toolbar .dpt-seg, .dpt-trajectory-toolbar .dpt-seg-btn { min-inline-size: 0; max-inline-size: 100%; }
+.dpt-trajectory-toolbar .dpt-seg-btn { white-space: normal; text-align: center; }
+.dpt.dpt-trajectory { display: grid; }
+.dpt-trajectory .dpt-context-card { display: grid; gap: 12px; }
+/* Nested disclosures keep their own width even when a value has no natural break. */
+.dpt.dpt-trajectory, .dpt-trajectory :is(.dpt-context-card, .dpt-trajectory-steps, .dpt-trajectory-calls, .dpt-trajectory-step,
+  .dpt-trajectory-calls > li) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dpt-trajectory-turn-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.dpt-trajectory-turn-head h3 { font-size: 13px; font-weight: 600; margin-inline-end: auto; }
+.dpt-trajectory-label { font-weight: 600; }
+.dpt-trajectory-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dpt-trajectory-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dpt-trajectory-details > summary { list-style: none; display: flex; align-items: start; gap: 7px; cursor: pointer; min-width: 0; }
+.dpt-trajectory-details > summary::-webkit-details-marker { display: none; }
+.dpt-trajectory-details > summary > .dpt-chevron { flex: 0 0 auto; margin-block-start: 3px; }
+.dpt-trajectory-details[open] > summary > .dpt-chevron { transform: rotate(90deg); }
+.dpt-trajectory-details[open] > summary .dpt-trajectory-preview { display: block; overflow: visible; }
+.dpt-trajectory-steps, .dpt-trajectory-calls { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.dpt-trajectory-step { display: grid; gap: 7px; padding-block-start: 10px; border-block-start: 1px solid var(--dpt-line); }
+.dpt-trajectory-step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+.dpt-trajectory .dpt-trajectory-inspect { display: inline-flex; align-items: center; gap: 6px; min-inline-size: 0; max-inline-size: 100%; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; text-align: start; overflow-wrap: anywhere; }
+.dpt-trajectory .dpt-trajectory-inspect:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dpt-trajectory .dpt-trajectory-inspect[aria-pressed='true'] { border-color: var(--dpt-accent); background: var(--dpt-entry); }
+.dpt-trajectory .dpt-trajectory-inspect:focus-visible { outline: 2px solid var(--dpt-accent); outline-offset: -2px; }
+.dpt-trajectory .dpt-trajectory-tool { display: flex; inline-size: 100%; flex-wrap: wrap; padding: 7px 9px; background: var(--dpt-module); }
+.dpt-trajectory .dpt-trajectory-request { justify-self: start; color: var(--dpt-muted); }
+.dpt-trajectory .dpt-trajectory-subcalls { margin-inline-start: min(3cqi, 12px); margin-block-start: 6px; }
+.dpt-trajectory-tool-name { flex: 1 1 12ch; min-inline-size: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; }
+.dpt-trajectory-tool-name > span { max-width: 100%; }
+.dpt-trajectory-status { display: inline-flex; align-items: center; gap: 5px; color: var(--dpt-muted); font-size: 12px; margin-inline-start: auto; }
+.dpt-trajectory-status[data-status='trajectoryDone'] { --dpt-tone: var(--dsw-alias-state-success-primary); }
+.dpt-trajectory-status[data-status='trajectoryWorking'] { --dpt-tone: var(--dsw-alias-chart-messages); }
+.dpt-trajectory-status[data-status='trajectoryFailed'] { --dpt-tone: var(--dsw-alias-state-error-primary); }
+.dpt-trajectory-status[data-status='trajectoryBlocked'], .dpt-trajectory-status[data-status='trajectoryMaxTokens'] { --dpt-tone: var(--dsw-alias-state-warn-primary); }
+.dpt-trajectory details summary:focus-visible { outline: 2px solid var(--dsw-alias-chart-messages); outline-offset: 2px; border-radius: 6px; }
+.dpt-trajectory-error { color: var(--dsw-alias-state-error-primary); }
+.dpt-trajectory-history { justify-self: center; min-inline-size: 0; max-inline-size: 100%; }
+.dpt.dpt-trajectory .dpt-trajectory-history .dpt-button { min-inline-size: 0; white-space: normal; }
+.dpt-trajectory-list {
+  position: absolute; inset-block: var(--dpt-split-top) var(--dpt-split-bottom); inset-inline: var(--dpt-split-inset);
+  min-inline-size: 0; min-block-size: 0; overflow: auto;
+  border: 1px solid var(--dpt-inspector-line); border-radius: var(--dpt-split-radius);
+  background: var(--dpt-inspector-surface); scroll-padding-block: 52px 8px;
+  overscroll-behavior: contain; scrollbar-gutter: stable;
+
+  & > .dpt-trajectory { max-width: none; padding: 0 0 8px; gap: 0; }
+  & .dpt-trajectory-turn {
+    gap: 8px; padding: 0 10px 10px; border: 0; border-radius: 0; background: transparent;
+  }
+  & .dpt-trajectory-turn + .dpt-trajectory-turn { border-block-start: 1px solid var(--dpt-inspector-line); }
+  & .dpt-trajectory-turn-head {
+    position: sticky; inset-block-start: 0; z-index: 1; margin-inline: -10px; padding: 7px 12px;
+    min-block-size: 38px; gap: 2px 8px; border-block-end: 1px solid var(--dpt-inspector-line);
+    background: var(--dpt-inspector-surface);
+  }
+  & .dpt-trajectory-turn-head h3 { margin-inline-end: 0; }
+  & .dpt-trajectory-step { gap: 6px; padding-block-start: 7px; }
+  & .dpt-trajectory-calls { gap: 2px; }
+  & .dpt-trajectory-tool { min-block-size: 32px; padding: 4px 7px; background: transparent; }
+  & .dpt-trajectory-inspect { border-inline-start-width: 2px; }
+  & .dpt-trajectory-inspect:hover { background: var(--dpt-inspector-hover); }
+  & .dpt-trajectory-subcalls {
+    margin-block-start: 2px; padding-inline-start: 6px; border-inline-start: 1px solid var(--dpt-inspector-line);
+  }
+  & .dpt-trajectory-inspect[aria-pressed='true'] {
+    color: var(--dpt-inspector-ink); border-color: transparent;
+    background: color-mix(in srgb, var(--dpt-inspector-accent) 12%, var(--dpt-inspector-surface));
+    border-inline-start-color: var(--dpt-inspector-accent);
+  }
+  & .dpt-trajectory-inspect[aria-pressed='true'] > .dpt-icon { color: var(--dpt-inspector-accent); }
+  & .dpt-trajectory-inspect:focus-visible { outline-color: var(--dpt-inspector-accent); }
+}
+@container dpt-trajectory (width > 720px) {
+  .dpt-trajectory-body[data-inspecting] > .dpt-trajectory-list {
+    inset-inline-end: calc(var(--dpt-inspector-width) + var(--dpt-split-inset) + var(--dpt-split-gap));
+  }
+}
+`
+
+    function trajectoryContent(blocks, t) {
+      const text = blocks.filter(block => (block.type ?? block.kind) === 'text').map(block => block.text).join('\n').trim()
+      const attachments = blocks.filter(block => ['file', 'image'].includes(block.type ?? block.kind)).length
+      return [text, attachments ? t('trajectoryAttachments', { count: analysisNumber(attachments) }) : ''].filter(Boolean).join('\n')
+    }
+
+    // The native snapshot already pairs calls with results and addresses input by turn and step.
+    function groupTrajectory({ eventNodes, eventLocations, requests, partial, runningCalls }) {
+      const turns = new Map()
+      const calls = new Map()
+      const callsByTurn = new Map()
+      const turn = number => {
+        if (!turns.has(number)) turns.set(number, { number, inputs: [], steps: new Map(), compactions: [], callCount: 0 })
+        return turns.get(number)
+      }
+      const step = (group, number) => {
+        if (!group.steps.has(number)) group.steps.set(number, { number, inputs: [], calls: [] })
+        return group.steps.get(number)
+      }
+      const indexCall = call => {
+        calls.set(call.callId, call)
+        for (const child of call.subCalls ?? []) indexCall(child)
+      }
+      for (const call of runningCalls) indexCall(call)
+      for (const node of eventNodes) if (node.kind === 'tool-result') indexCall(node)
+
+      const promptRows = new Map()
+      for (const request of requests) {
+        if (request.purpose === 'assistant' && request.prompt && request.promptChange) promptRows.set(request.prompt, request)
+      }
+      for (const request of requests) {
+        const group = turn(request.turn)
+        if (request.purpose === 'assistant') {
+          const item = step(group, request.step)
+          item.request = request
+          if (request.prompt) item.promptRequest = promptRows.get(request.prompt)
+        } else if (request.purpose === 'compaction') group.compactions.push(request)
+      }
+      // Older records can lack explicit message placement. Use the next assistant record or request in sequence.
+      const nextTurns = new Map()
+      const requestTurns = requests.filter(request => request.purpose === 'assistant')
+      let requestIndex = requestTurns.length - 1
+      let next = partial ? { seq: Infinity, turn: partial.turn } : null
+      for (let index = eventNodes.length - 1; index >= 0; index--) {
+        const node = eventNodes[index]
+        while (requestIndex >= 0 && requestTurns[requestIndex].startSeq >= node.seq) {
+          const request = requestTurns[requestIndex--]
+          if (!next || request.startSeq < next.seq) next = { seq: request.startSeq, turn: request.turn }
+        }
+        if (node.kind === 'assistant') next = { seq: node.seq, turn: node.turn }
+        if (node.kind === 'user' && next) nextTurns.set(node.seq, next.turn)
+      }
+      const rememberCall = (group, call) => {
+        if (callsByTurn.has(call.callId)) return
+        callsByTurn.set(call.callId, group)
+        group.callCount++
+        for (const child of call.subCalls ?? []) rememberCall(group, child)
+      }
+      const appendCall = (group, item, call) => {
+        if (callsByTurn.has(call.callId)) return
+        const record = calls.get(call.callId)
+        const details = { ...call, ...record, argsRaw: record?.call?.argsRaw ?? record?.argsRaw ?? call.argsRaw }
+        item.calls.push(details)
+        rememberCall(group, details)
+      }
+      const appendAssistant = (message, streaming) => {
+        const group = turn(message.turn)
+        const item = step(group, message.step)
+        item.message = message
+        item.streaming = streaming
+        for (const block of message.blocks) if (block.kind === 'tool-call') appendCall(group, item, block)
+      }
+      for (const node of eventNodes) {
+        const location = eventLocations.get(node.seq)
+        const boundary = location?.turn
+        const number = boundary?.turn ?? node.turn ?? nextTurns.get(node.seq) ?? null
+        if (boundary) turn(number).boundary = boundary
+        switch (node.kind) {
+          case 'assistant': appendAssistant(node, false); break
+          case 'user':
+          case 'steering':
+          case 'context': {
+            const group = turn(number)
+            const inputs = location?.step && node.kind !== 'user' ? step(group, location.step.step).inputs : group.inputs
+            inputs.push(node)
+            break
+          }
+          case 'turn-error':
+          case 'turn-max-tokens': turn(number).ending = node; break
+        }
+      }
+      if (partial) appendAssistant(partial, true)
+      for (const call of runningCalls) {
+        const group = turn(call.turn)
+        appendCall(group, step(group, call.step), call)
+      }
+      for (const result of calls.values()) {
+        if (callsByTurn.has(result.callId) || result.kind !== 'tool-result' || result.parentCallId) continue
+        appendCall(turn(null), step(turn(null), 0), result)
+      }
+      const groups = [...turns.values()].sort((a, b) => (b.number ?? -1) - (a.number ?? -1))
+      return { groups, callsByTurn }
+    }
+
+    function TrajectoryStatus({ status, t }) {
+      return h('span', { className: 'dpt-trajectory-status', 'data-status': status }, h('span', { className: 'dpt-indicator', 'aria-hidden': true }), t(status))
+    }
+
+    function TrajectoryText({ text }) {
+      if (text.length < 180 && text.split('\n', 4).length <= 3) return h('p', { className: 'dpt-trajectory-text', dir: 'auto' }, text)
+      return h('details', { className: 'dpt-trajectory-details' }, h('summary', null,
+        h(Icon, { name: 'chevron-right', className: 'dpt-chevron' }),
+        h('span', { className: 'dpt-trajectory-text dpt-trajectory-preview', dir: 'auto' }, text)))
+    }
+
+    function TrajectoryInput({ input, t }) {
+      const text = trajectoryContent(input.content, t)
+      if (input.kind === 'context') return text && h('details', { className: 'dpt-trajectory-details' }, h('summary', null,
+        h(Icon, { name: 'chevron-right', className: 'dpt-chevron' }), t('trajectoryContext')),
+      h('p', { className: 'dpt-trajectory-text', dir: 'auto' }, text))
+      return h('div', null, h('p', { className: 'dpt-trajectory-label' }, t(input.kind === 'user' ? 'trajectoryQuestion' : 'trajectorySteering')),
+        text && h(TrajectoryText, { text }))
+    }
+
+    const readableToolNames = new Map([
+      ['read', ['trajectoryRead', 'file_path']], ['write', ['trajectoryWrite', 'file_path']], ['edit', ['trajectoryEdit', 'file_path']],
+      ['glob', ['trajectoryGlob', 'pattern']], ['grep', ['trajectoryGrep', 'pattern']],
+    ])
+
+    function TrajectoryInspectButton({ target, inspector, className = '', children, ...props }) {
+      const selected = target.key === inspector.selected?.key
+      return h('button', { ...props, type: 'button', className: `dpt-trajectory-inspect ${className}`,
+        'aria-pressed': selected, onClick: event => inspector.open(target, event.currentTarget) },
+      children, h(Icon, { name: 'chevron-right' }))
+    }
+
+    function TrajectoryTool({ call, live, inspector, t }) {
+      const complete = call.kind === 'tool-result'
+      const status = complete ? (call.isError ? 'trajectoryFailed' : 'trajectoryDone')
+        : live ? 'trajectoryWorking' : 'trajectoryIncomplete'
+      const [label, field] = readableToolNames.get(call.name) ?? []
+      const target = field && call.args?.text?.(field)
+      const children = call.subCalls ?? []
+      return h('li', null,
+        h(TrajectoryInspectButton, { target: { key: `call:${call.callId}`, callId: call.callId }, inspector,
+          className: 'dpt-trajectory-tool', 'data-call-id': call.callId },
+        h('span', { className: 'dpt-trajectory-tool-name' },
+          h('span', { className: 'dpt-trajectory-label', dir: 'auto', title: label ? call.name : undefined }, label ? t(label) : call.name || t('trajectoryTool')),
+          typeof target === 'string' && target && h('span', { className: 'dpt-context-caption dpt-ellipsis', dir: 'auto', title: target }, target),
+          children.length > 0 && h('span', { className: 'dpt-context-caption' }, t('trajectorySubcalls', { count: analysisNumber(children.length) }))),
+        h(TrajectoryStatus, { status, t })),
+        children.length > 0 && h('ul', { className: 'dpt-trajectory-calls dpt-trajectory-subcalls' }, children.map(child =>
+          h(TrajectoryTool, { key: child.callId, call: child, live, inspector, t }))))
+    }
+
+    function trajectoryAssistantTarget(item, isRequest = false) {
+      const { request, message } = item
+      const turn = message?.turn ?? request.turn
+      const row = message ? ['assistant', turn, item.number] : ['message', 'seq', request.startSeq]
+      return { key: `${isRequest ? 'request' : 'assistant'}:${turn}:${item.number}`, row,
+        seq: message?.seq ?? (message ? undefined : request.startSeq), request: isRequest }
+    }
+
+    function TrajectoryStep({ item, inspector, t }) {
+      const { request, message, streaming } = item
+      const live = streaming || request?.status === 'running' || item.calls.some(call => call.phase === 'start' || call.phase === 'preparing')
+      const model = request?.providerMetadata?.model ?? request?.requestConfig?.model ?? message?.providerMetadata?.model
+      const reply = message ? trajectoryContent(message.blocks, t) : ''
+      const reasoning = message?.blocks.filter(block => block.kind === 'reasoning').map(block => block.text).join('\n')
+      return h('li', { className: 'dpt-trajectory-step' },
+        h('div', { className: 'dpt-trajectory-step-head' },
+          message ? h(TrajectoryInspectButton, { target: trajectoryAssistantTarget(item), inspector,
+            'aria-label': `${t('trajectoryStep', { n: item.number })} · ${t('trajectoryAssistantDetail')}` },
+          h('strong', null, t('trajectoryStep', { n: item.number })))
+            : h('strong', null, item.number ? t('trajectoryStep', { n: item.number }) : t('trajectoryTool')),
+          model && h('span', { className: 'dpt-context-caption', dir: 'auto' }, model),
+          request?.status === 'error' && h(TrajectoryStatus, { status: 'trajectoryFailed', t }),
+          message?.interrupted && h(TrajectoryStatus, { status: 'trajectoryStopped', t }),
+          live && h(TrajectoryStatus, { status: 'trajectoryWorking', t })),
+        item.inputs.map(input => h(TrajectoryInput, { key: input.seq, input, t })),
+        request?.status === 'error' && request.error && h('p', { className: 'dpt-trajectory-error dpt-trajectory-text' }, request.error),
+        reasoning && h('details', { className: 'dpt-trajectory-details' }, h('summary', null,
+          h(Icon, { name: 'chevron-right', className: 'dpt-chevron' }), t('trajectoryReasoning')),
+        h('p', { className: 'dpt-trajectory-text', dir: 'auto' }, reasoning)),
+        reply && h('div', null, h('p', { className: 'dpt-trajectory-label' }, t('trajectoryReply')), h(TrajectoryText, { text: reply })),
+        item.calls.length > 0 && h('ul', { className: 'dpt-trajectory-calls' }, item.calls.map(call =>
+          h(TrajectoryTool, { key: call.callId, call, live, inspector, t }))),
+        item.number > 0 && (request || message) && h('div', { className: 'dpt-trajectory-step-head' },
+          h(TrajectoryInspectButton, { target: trajectoryAssistantTarget(item, true), inspector, className: 'dpt-trajectory-request' }, t('trajectoryRequestDetail')),
+          item.promptRequest && h(TrajectoryInspectButton, { inspector, className: 'dpt-trajectory-request', target: {
+            key: `prompt:${request.turn}:${item.number}`, row: ['system', 'seq', item.promptRequest.promptChange.seq], seq: item.promptRequest.startSeq,
+          } }, t('trajectoryPromptDetail'))))
+    }
+
+    function TrajectoryTurn({ group, inspector, t }) {
+      const { number, boundary, ending, inputs, steps, compactions, callCount } = group
+      const reason = boundary?.end?.data?.reason?.kind
+      const states = { completed: 'trajectoryDone', error: 'trajectoryFailed', aborted: 'trajectoryStopped', interrupted: 'trajectoryStopped', blocked: 'trajectoryBlocked', 'max-tokens': 'trajectoryMaxTokens' }
+      const live = boundary?.status === 'open' || [...steps.values()].some(item => item.streaming || item.request?.status === 'running')
+      const status = states[reason] ?? (ending?.kind === 'turn-error' ? 'trajectoryFailed'
+        : ending?.kind === 'turn-max-tokens' ? 'trajectoryMaxTokens' : live ? 'trajectoryWorking' : 'trajectoryIncomplete')
+      return h('article', { className: 'dpt-context-card dpt-trajectory-turn' },
+        h('header', { className: 'dpt-trajectory-turn-head' },
+          h('h3', null, number === null ? t('trajectoryOther') : t('trajectoryTurn', { n: number })),
+          h('span', { className: 'dpt-context-caption' }, [steps.size && t('trajectorySteps', { count: analysisNumber(steps.size) }),
+            callCount && t('trajectoryCalls', { count: analysisNumber(callCount) })].filter(Boolean).join(' · ')),
+          number !== null && h(TrajectoryStatus, { status, t })),
+        inputs.map(input => h(TrajectoryInput, { key: input.seq, input, t })),
+        ending?.message && h('p', { className: 'dpt-trajectory-error dpt-trajectory-text' }, ending.message),
+        steps.size > 0 && h('ol', { className: 'dpt-trajectory-steps' }, [...steps.values()].sort((a, b) => a.number - b.number)
+          .map(item => h(TrajectoryStep, { key: item.number, item, inspector, t }))),
+        compactions.map(request => {
+          const summary = Array.isArray(request.summary) ? trajectoryContent(request.summary, t) : request.summary
+          const compaction = { row: ['compacted', 'seq', request.startSeq], seq: request.startSeq }
+          return h('div', { key: request.startSeq, className: 'dpt-trajectory-step' },
+            h('div', { className: 'dpt-trajectory-step-head' },
+              h(TrajectoryInspectButton, { target: { ...compaction, key: `compaction:${request.startSeq}` }, inspector,
+                'aria-label': t('trajectoryCompactionDetail') }, h('strong', null, t('trajectoryCompaction'))),
+              h(TrajectoryStatus, { status: { running: 'trajectoryWorking', complete: 'trajectoryDone', error: 'trajectoryFailed' }[request.status] ?? 'trajectoryIncomplete', t })),
+            request.status === 'error' && request.error && h('p', { className: 'dpt-trajectory-error dpt-trajectory-text' }, request.error),
+            summary && h(TrajectoryText, { text: summary }),
+            h(TrajectoryInspectButton, { inspector, className: 'dpt-trajectory-request', target: {
+              ...compaction, key: `compaction-request:${request.startSeq}`, request: true,
+            } }, t('trajectoryRequestDetail')))
+        }))
+    }
+
+    function NativeTrajectoryInspector({ Native, nativeProps, target, snapshot, active, onClose, onReady, onWidth, onOriginal, t }) {
+      const host = useRef(null)
+      const inspectorElement = useRef(null)
+      const [pendingCall, setPendingCall] = useState(() => target.callId ? { view: 'trajectory', focus: target.callId } : null)
+      const [unavailable, setUnavailable] = useState(false)
+      const closeLabel = nativeProps.t('details.close')
+      const closeSelector = `button[aria-label="${CSS.escape(closeLabel)}"]`
+      const source = React.useMemo(() => {
+        if (target.seq === undefined) return snapshot
+        // Anchor the native ledger at the chosen event so virtualized older rows
+        // can be selected. Keep tool results linked from the selected assistant.
+        const end = snapshot.eventNodes.findLastIndex(node => node.seq <= target.seq) + 1
+        const assistant = snapshot.eventNodes[end - 1]
+        const callIds = new Set(assistant?.kind === 'assistant' ? assistant.blocks
+          .filter(block => block.kind === 'tool-call').map(block => block.callId) : [])
+        const relatedResults = snapshot.eventNodes.slice(end).filter(node => node.kind === 'tool-result' && callIds.has(node.callId))
+        return { ...snapshot, eventNodes: [...snapshot.eventNodes.slice(0, end), ...relatedResults],
+          requests: snapshot.requests.filter(request => request.startSeq <= target.seq),
+          systemPrompts: snapshot.systemPrompts?.filter(prompt => prompt.seq <= target.seq), partial: null, runningCalls: [] }
+      }, [snapshot, target.seq])
+      useLayoutEffect(() => {
+        const element = host.current
+        const rowSelector = target.row && `[data-trajectory-row-key="${CSS.escape(encodeURIComponent(target.row.join('\0')))}"]`
+        let clicked = false
+        let timeout
+        const sync = () => {
+          const next = element.querySelector('[data-trajectory-scroll] + aside, .dpt-trajectory-inspect-error')
+          if (next) {
+            if (inspectorElement.current === next) return
+            inspectorElement.current = next
+            clearTimeout(timeout)
+            onReady(target, next.getBoundingClientRect().width)
+          } else if (inspectorElement.current) {
+            onClose()
+          } else if (rowSelector && !clicked) {
+            const row = element.querySelector(rowSelector)
+            const control = target.request ? row?.querySelector('button[data-request-run-index]') : row
+            if (control) {
+              clicked = true
+              control.click()
+            }
+          }
+        }
+        const observe = new MutationObserver(sync)
+        observe.observe(element, { childList: true, subtree: true })
+        timeout = setTimeout(() => setUnavailable(true), 3500)
+        sync()
+        return () => { clearTimeout(timeout); observe.disconnect() }
+      }, [target, onClose, onReady])
+      useLayoutEffect(() => {
+        const aside = inspectorElement.current
+        if (!active || !aside) return
+        const measure = () => onWidth(aside.getBoundingClientRect().width)
+        const resize = new ResizeObserver(measure)
+        resize.observe(aside)
+        measure()
+        aside.querySelector(closeSelector)?.focus({ preventScroll: true })
+        return () => resize.disconnect()
+      }, [active, closeSelector, onWidth])
+      return h('div', { className: 'dpt-trajectory-native-inspector', ref: host,
+        'data-staged': !active || undefined, 'aria-hidden': !active || undefined,
+        onClick: event => {
+          const heading = event.target.closest('h3 > button')
+          if (!heading?.parentElement.nextElementSibling?.hasAttribute('data-summary-scroll-region')) return
+          const aside = inspectorElement.current
+          queueMicrotask(() => {
+            const tab = aside.querySelector('[role="tab"][aria-selected="true"]')
+            if (tab && !heading.isConnected) tab.focus({ preventScroll: true })
+          })
+        },
+        onKeyDown: event => {
+          if (event.key !== 'Escape' || event.defaultPrevented) return
+          const control = host.current.querySelector(`[data-trajectory-scroll] + aside ${closeSelector}`)
+          if (control || unavailable) {
+            event.stopPropagation()
+            if (control) control.click()
+            else onClose()
+          }
+        },
+      }, unavailable ? h('section', { className: 'dpt dpt-trajectory-inspect-error' },
+        h('p', { role: 'status' }, t('trajectoryInspectError')),
+        button(t('trajectoryOriginal'), onOriginal), button(closeLabel, onClose))
+        : h(Native, { ...nativeProps, useTrajectory: select => select(source), loadOlder: async () => false,
+          viewRequest: pendingCall, completeViewRequest: () => setPendingCall(null) }))
+    }
+
+    function ReadableTrajectory({ Native, nativeProps, onOriginal, t }) {
+      const { useTrajectory, useSession, loadOlder, viewRequest, completeViewRequest } = nativeProps
+      const snapshot = useTrajectory(identity)
+      const openState = useSession(state => state.openState)
+      const loadingOlder = useSession(state => state.loadingOlder)
+      const historyError = useSession(state => state.historyLoadStatus === 'error')
+      const hasMore = useSession(state => state.hasMore)
+      const { groups, callsByTurn } = React.useMemo(() => groupTrajectory(snapshot), [snapshot])
+      const [limit, setLimit] = useState(TRAJECTORY_PAGE_SIZE)
+      const [oldestShown, setOldestShown] = useState(undefined)
+      const [paging, setPaging] = useState(false)
+      const [pagingError, setPagingError] = useState(false)
+      const [detail, setDetail] = useState({ active: null, pending: null, width: 0 })
+      const panel = useRef(null)
+      const opener = useRef(null)
+      const restoreFocus = useRef(null)
+      const revealed = useRef(null)
+      const selected = detail.pending ?? detail.active
+      const open = (target, source) => {
+        opener.current = source
+        setDetail(current => {
+          if (target.key === current.pending?.key) return current
+          return { ...current, pending: target.key === current.active?.key ? null : target }
+        })
+      }
+      const showInspector = React.useCallback((target, width) => {
+        setDetail(current => current.pending === target ? { active: target, pending: null, width } : current)
+      }, [])
+      const resizeInspector = React.useCallback(width => {
+        setDetail(current => current.active && current.width !== width ? { ...current, width } : current)
+      }, [])
+      const close = React.useCallback(() => {
+        restoreFocus.current = opener.current
+        setDetail({ active: null, pending: null, width: 0 })
+      }, [])
+      useLayoutEffect(() => {
+        if (!selected) {
+          restoreFocus.current?.scrollIntoView({ block: 'nearest', container: 'nearest' })
+          restoreFocus.current?.focus({ preventScroll: true })
+          restoreFocus.current = null
+          revealed.current = null
+          return
+        }
+        const source = opener.current
+        if (detail.active !== selected || !source || revealed.current === selected || getComputedStyle(source).visibility !== 'visible') return
+        revealed.current = selected
+        source.scrollIntoView({ block: 'nearest', container: 'nearest' })
+      }, [selected, detail.active])
+      const focusId = viewRequest?.view === 'trajectory' ? viewRequest.focus : null
+      const focused = focusId ? callsByTurn.get(focusId) : undefined
+      const focusIndex = focused ? groups.indexOf(focused) : -1
+      const anchoredIndex = groups.findIndex(group => group.number === oldestShown)
+      const shown = Math.max(limit, focusIndex + 1, anchoredIndex + 1)
+      const oldest = groups[Math.min(shown, groups.length) - 1]?.number
+      const hasResidentHistory = groups.length > shown
+      const loadingHistory = paging || loadingOlder
+      // Keep the oldest revealed card mounted when a live turn appears above it.
+      useLayoutEffect(() => {
+        if (oldest !== undefined) setOldestShown(oldest)
+      }, [oldest])
+      useLayoutEffect(() => {
+        if (focusIndex < 0 || !panel.current) return
+        const target = panel.current.querySelector(`[data-call-id="${CSS.escape(focusId)}"]`)
+        if (!target) return
+        target.scrollIntoView({ block: 'nearest', container: 'nearest' })
+        open({ key: `call:${focusId}`, callId: focusId }, target)
+        setLimit(current => Math.max(current, focusIndex + 1))
+        completeViewRequest()
+      }, [focusIndex, focusId, groups, completeViewRequest])
+      const showOlder = async () => {
+        if (hasResidentHistory) { setLimit(shown + TRAJECTORY_PAGE_SIZE); return }
+        if (loadingHistory) return
+        setPaging(true)
+        setPagingError(false)
+        try {
+          await loadOlder()
+          setLimit(shown + TRAJECTORY_PAGE_SIZE)
+        } catch {
+          setPagingError(true)
+        } finally {
+          setPaging(false)
+        }
+      }
+      const inspector = { selected, open }
+      return h('div', { className: 'dpt-trajectory-body', 'data-readable': '', 'data-inspecting': Boolean(detail.active) || undefined,
+        style: { '--dpt-inspector-width': `${detail.width}px` },
+      }, h('div', { className: 'dpt-trajectory-list' },
+        h('section', { className: 'dpt dpt-context-view dpt-trajectory', ref: panel, 'aria-label': t('trajectoryReadable') },
+          !groups.length && (openState === 'open' ? empty(t('trajectoryEmpty')) : openState === 'error'
+            ? h('div', { role: 'alert' }, t('trajectoryUnavailable')) : skeleton(t('trajectoryLoading'), 4)),
+          groups.slice(0, shown).map(group => h(TrajectoryTurn, { key: group.number ?? 'other', group, inspector, t })),
+          focusId && focusIndex < 0 && openState === 'open' && h('p', { role: 'status', className: 'dpt-context-caption' }, t('trajectoryFocusMissing')),
+          (historyError || pagingError) && !loadingHistory && h('p', { role: 'status', className: 'dpt-trajectory-error' }, t('trajectoryLoadError')),
+          (hasResidentHistory || hasMore) && h('div', { className: 'dpt-trajectory-history' },
+            button(t(loadingHistory ? 'trajectoryLoadingOlder' : hasResidentHistory ? 'trajectoryShowOlder' : 'trajectoryLoadOlder'), showOlder, { disabled: loadingHistory })))),
+        [detail.active, detail.pending].filter(Boolean).map(target => h(NativeTrajectoryInspector, {
+          key: target.key, Native, nativeProps, target, snapshot, active: detail.active === target,
+          onClose: close, onReady: showInspector, onWidth: resizeInspector, onOriginal, t,
+        })))
+    }
+
+    class TrajectoryBoundary extends React.Component {
+      state = { failed: false }
+      static getDerivedStateFromError() { return { failed: true } }
+      render() { return this.state.failed ? this.props.fallback : this.props.children }
+    }
+
+    function installReadableTrajectory(ctx, t) {
+      let mode = 'readable'
+      try { if (localStorage.getItem(TRAJECTORY_MODE_KEY) === 'native') mode = 'native' } catch { /* storage is optional */ }
+      const listeners = new Set()
+      const subscribe = listener => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      }
+      const setMode = next => {
+        if (next === mode) return
+        mode = next
+        try { localStorage.setItem(TRAJECTORY_MODE_KEY, next) } catch { /* storage is optional */ }
+        for (const listener of listeners) listener()
+      }
+      return ctx.slots.inject(TRAJECTORY_SLOT, () => {
+        let entry
+        let restore
+        const sync = () => {
+          const candidate = ctx.slots.entriesOfSlot(TRAJECTORY_SLOT).find(item => item.options.id === 'trajectory')
+          if (candidate === entry) return
+          restore?.()
+          entry = candidate
+          restore = undefined
+          // The pinned DSH versions expose no decorator for this view. Wrap its exact
+          // entry in place so DSH still owns the tab, session props and child slots.
+          if (candidate?.locale !== 'trajectory' || !candidate.children?.['conversation.trajectory.images']
+            || (candidate.module && candidate.module !== '@deepseek-ai/dsh-client-ui-trajectory')) return
+          const descriptor = Object.getOwnPropertyDescriptor(candidate, 'component')
+          if (!descriptor?.writable || typeof descriptor.value !== 'function') return
+          const NativeTrajectory = descriptor.value
+          function TrajectoryMode(props) {
+            const selected = useSyncExternalStore(subscribe, () => mode)
+            const native = h(NativeTrajectory, props)
+            if (typeof props.useTrajectory !== 'function') return native
+            const readable = selected === 'readable'
+            return h(TrajectoryBoundary, { key: props.sessionId, fallback: native },
+              h('div', { className: 'dpt-trajectory-frame', 'data-conversation-composer-overlay': '' },
+                h('style', null, css + contextStyles + trajectoryStyles),
+                h('div', { className: 'dpt dpt-context-view dpt-trajectory-toolbar' }, h('h2', null, t('trajectoryTab')),
+                  h(Segmented, { label: t('trajectoryMode'), value: selected, onChange: setMode, items: [
+                    { value: 'readable', label: t('trajectoryReadable') }, { value: 'native', label: t('trajectoryOriginal') },
+                  ] })),
+                readable ? h(ReadableTrajectory, { Native: NativeTrajectory, nativeProps: props, onOriginal: () => setMode('native'), t })
+                  : h('div', { className: 'dpt-trajectory-body' }, native)))
+          }
+          if (!Reflect.defineProperty(candidate, 'component', { ...descriptor, value: TrajectoryMode })) return
+          restore = () => {
+            if (candidate.component === TrajectoryMode) Reflect.defineProperty(candidate, 'component', descriptor)
+          }
+        }
+        sync()
+        const off = ctx.slots.subscribe(TRAJECTORY_SLOT, sync)
+        return () => { off(); restore?.() }
+      })
+    }
+
     function PowerToolsIcon({ size = 16 }) {
       return h(Icon, { name: 'layout-grid', size })
     }
@@ -5765,6 +6462,7 @@ window.__ModuleLoader__.load({
           name: 'conversation.view', id: `${PANEL}.team`, order: 121, locale: SESSION_LOCALE, label: () => t('teamTab'),
           inject: () => ({ navigation: ctx.uiWorkspace, teamViews }),
         }, ConversationTeam))
+        installReadableTrajectory(ctx, t)
         ctx.slots.inject('conversation.input.activity', () => ctx.slots.register({
           name: 'conversation.input.activity', id: PANEL, order: 15,
           inject: sessionId => ({ sessionId, teamViews }),

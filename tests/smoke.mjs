@@ -40,6 +40,14 @@ const releaseReview = [
   { prompt: '汇总回滚演练结果和剩余风险，生成发布评审结论。', reply: '发布前仍需复核旧客户端兼容性，并确认回滚后的账单一致性。', inputTokens: 47_616 },
 ]
 const migrationReview = { prompt: '整理文档迁移计划，列出需要保留的路径和跳转规则。', reply: '逐项登记原路径、目标路径与跳转验证结果。', inputTokens: 11_520 }
+const liveReview = { prompt: '运行中打开轨迹，核对实时进度。', reply: '轨迹实时收到回复。', inputTokens: 2048, streamPauseMs: 1500 }
+const wideImagePath = `${Array(5).fill('long-directory-'.repeat(10)).join('/')}/wide.png`
+const widthReview = {
+  prompt: '核对长路径图片的轨迹显示。', reply: '图片读取完成。', inputTokens: 2048,
+  tool: { id: 'inspect_width', name: 'read_image', input: { file_path: wideImagePath }, inputTokens: 1024 },
+}
+// A 320 × 96 PNG exercises the host's 240px-wide preview.
+const wideImage = 'iVBORw0KGgoAAAANSUhEUgAAAUAAAABgAQAAAABEMJaFAAAAKElEQVR4nO3KMQ0AAAwDoPqXUpVVsGQC4CZ9iiiKoiiKoiiKoiiKlwGsOfaIM39zpQAAAABJRU5ErkJggg=='
 const processes = []
 let browser
 
@@ -86,7 +94,12 @@ smoke: try {
     '---', 'name: powertools-smoke-skill', 'description: Initial fixture', 'custom-fields:', '  preserve: true', '---', '', 'Fixture body', '',
   ].join('\n'))
   await writeFile(path.join(imported, 'resource.txt'), 'keep this resource\n')
-  const fixtureEnv = contextOnly ? { DSH_FIXTURE_CONTEXT_TURNS: JSON.stringify([...releaseReview, migrationReview]) } : {}
+  if (contextOnly && !desktop) {
+    const fixtureImage = path.join(sessionWorkspace, wideImagePath)
+    await mkdir(path.dirname(fixtureImage), { recursive: true })
+    await writeFile(fixtureImage, Buffer.from(wideImage, 'base64'))
+  }
+  const fixtureEnv = contextOnly ? { DSH_FIXTURE_CONTEXT_TURNS: JSON.stringify([...releaseReview, migrationReview, liveReview, widthReview]) } : {}
   const services = start(path.join(repo, 'tests/fixtures/services.mjs'), ['0', modelRequests], fixtureEnv)
   const servicePort = await until(() => services.output().match(/^\d+/)?.[0], 'fixture port')
   const env = { DSH_HOME: home, DSH_AGENTS_HOME: path.join(root, 'agents'), DEEPSEEK_API_KEY: 'powertools-fixture-only', POWERTOOLS_ISOLATED_TEST_KEY: 'powertools-fixture-only', DSH_TELEMETRY_DISABLED: '1' }
@@ -97,6 +110,7 @@ smoke: try {
     '        name: DeepSeek-V4.1-Flash',
     '        contextWindow: 131072',
     '        maxTokens: 4096',
+    '        inputModalities: [text, image]',
     '',
   ].join('\n') : ''
   const overrides = `- id: llm-deepseek\n  config:\n    baseURL: http://127.0.0.1:${servicePort}\n    apiKeyEnv: POWERTOOLS_ISOLATED_TEST_KEY\n    thinking: disabled\n${fixtureCatalog}- id: session-titles\n  disabled: true\n- id: workspace-controller\n  config:\n    documentsDirectory: ${JSON.stringify(documents)}\n`
@@ -554,8 +568,322 @@ smoke: try {
     await until(async () => await panel.isVisible() && await messageTokens.innerText() === firstTokens, 'restored context estimate for first session')
     await checkHistory(reportedRequests)
     await checkCosts(reportedRequests, releaseReview.length)
+    const trajectoryTab = tabs.getByRole('tab', { name: '轨迹', exact: true })
+    assert.equal(await trajectoryTab.count(), 1, 'Trajectory keeps its single native tab')
+    await trajectoryTab.click()
+    const modes = page.getByRole('group', { name: '轨迹视图', exact: true })
+    const readable = page.getByRole('region', { name: '易读视图', exact: true })
+    const rawToolbar = page.getByRole('toolbar', { name: '轨迹工具栏', exact: true })
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin)
+    const turns = readable.locator('.dpt-trajectory-turn')
+    await until(async () => await turns.count() === releaseReview.length, 'readable cards from DSH trajectory data')
+    for (const record of releaseReview) {
+      const turn = turns.filter({ hasText: record.prompt })
+      await turn.getByText(record.reply, { exact: true }).waitFor()
+      await turn.getByText('已完成', { exact: true }).first().waitFor()
+    }
+    const inspector = page.getByRole('complementary', { name: '事件详情', exact: true })
+    const closeInspector = inspector.getByRole('button', { name: '关闭详情', exact: true })
+    const inspectTab = name => inspector.getByRole('tab', { name, exact: true })
+    const latest = turns.filter({ hasText: releaseReview.at(-1).prompt })
+    await latest.getByRole('button', { name: /助手步骤详情/ }).press('Enter')
+    await inspectTab('概述').waitFor()
+    await inspector.getByText('请求计时', { exact: true }).waitFor()
+    await inspectTab('预览').click()
+    await inspector.getByText(releaseReview.at(-1).reply, { exact: true }).waitFor()
+    await inspectTab('原始内容').waitFor()
+    await screenshot('trajectory-assistant-inspector')
+    await closeInspector.click()
+    await inspector.waitFor({ state: 'detached' })
+
+    const requestDetail = latest.getByRole('button', { name: '模型请求详情', exact: true })
+    await requestDetail.press('Enter')
+    await inspectTab('选项').click()
+    await inspector.getByText(/deepseek-flash/).first().waitFor()
+    await inspectTab('用量').click()
+    await inspector.getByText(/^47,?616 tok$/).waitFor()
+    await inspectTab('计时').waitFor()
+    await closeInspector.press('Escape')
+    await inspector.waitFor({ state: 'detached' })
+    await until(() => requestDetail.evaluate(node => node === document.activeElement), 'closing restores focus to the readable row')
+
+    const firstTurn = turns.filter({ hasText: releaseReview[0].prompt })
+    await firstTurn.getByRole('button', { name: '提示词与工具', exact: true }).press('Enter')
+    await inspectTab('系统提示词').waitFor()
+    await inspectTab('工具').click()
+    await inspector.getByText('read', { exact: true }).first().waitFor()
+    await closeInspector.click()
+    await inspector.waitFor({ state: 'detached' })
+
+    const list = page.locator('.dpt-trajectory-list')
+    const listFrame = () => list.evaluate(node => {
+      const style = getComputedStyle(node)
+      const bounds = node.getBoundingClientRect()
+      return { top: bounds.top, bottom: bounds.bottom, left: bounds.left, width: bounds.width,
+        background: style.backgroundColor, border: style.border, radius: style.borderRadius }
+    })
+    const closedList = await listFrame()
+    assert.ok(Number.parseFloat(closedList.border) > 0, 'the readable list is framed before opening details')
+    const readCall = readable.locator('.dpt-trajectory-tool').filter({ has: page.getByText('读取文件', { exact: true }) })
+    await readCall.click()
+    await inspectTab('概述').waitFor()
+    const inspectorOverview = inspector.getByRole('tabpanel', { name: '概述', exact: true })
+    assert.ok(await inspectorOverview.evaluate(node => {
+      const sections = [...node.querySelectorAll('section:has(> [data-summary-scroll-region])')]
+      return getComputedStyle(node).overflowY === 'clip' && sections.length >= 3 && sections.every((section, index) => {
+        const style = getComputedStyle(section)
+        const preview = section.querySelector(':scope > [data-summary-scroll-region]')
+        const heading = preview.previousElementSibling.getBoundingClientRect()
+        return Number.parseFloat(style.borderTopWidth) > 0 && heading.bottom <= preview.getBoundingClientRect().top + 1
+          && getComputedStyle(preview).overflowY === 'auto' && getComputedStyle(preview).maskImage === 'none'
+          && (!index || section.getBoundingClientRect().top >= sections[index - 1].getBoundingClientRect().bottom + 4)
+      })
+    }), 'overview cards keep their spacing and fit their content without clipping or fading')
+    const { width: narrowWidth, ...openListFrame } = await listFrame()
+    const { width: wideWidth, ...closedListFrame } = closedList
+    assert.ok(narrowWidth < wideWidth, 'the list yields space to the inspector')
+    assert.deepEqual(openListFrame, closedListFrame, 'the list retains its frame and vertical bounds')
+    const fullWidthSelection = await readCall.evaluate(node => {
+      const pane = node.closest('.dpt-trajectory-list')
+      const { top, bottom } = node.getBoundingClientRect()
+      const bounds = pane.getBoundingClientRect()
+      const style = getComputedStyle(node)
+      return top >= bounds.top && bottom <= bounds.bottom && style.borderInlineStartColor !== style.borderInlineEndColor
+    })
+    assert.ok(fullWidthSelection, 'the active row stays visible and has a distinct selection edge')
+    await screenshot('trajectory-tool-overview')
+    async function checkStableInspector(action, { sameAside = true } = {}) {
+      const monitor = await list.evaluateHandle((node, checkAside) => {
+        const body = node.parentElement
+        const activeAside = () => body.querySelector('.dpt-trajectory-native-inspector:not([data-staged]) aside')
+        const bounds = element => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          return [x, y, width, height].join(',')
+        }
+        const aside = activeAside()
+        const listBounds = bounds(node)
+        const asideBounds = bounds(aside)
+        const scrollTop = node.scrollTop
+        const issues = new Set()
+        const sample = () => {
+          const current = activeAside()
+          if (!node.isConnected || !body.hasAttribute('data-inspecting')) issues.add('split closed')
+          if (!current) issues.add('detail disappeared')
+          else if (bounds(current) !== asideBounds || checkAside && current !== aside) issues.add('detail moved, resized or remounted')
+          if (bounds(node) !== listBounds || checkAside && node.scrollTop !== scrollTop) issues.add('list moved')
+        }
+        let frame
+        const tick = () => { sample(); frame = requestAnimationFrame(tick) }
+        tick()
+        const observer = new MutationObserver(sample)
+        observer.observe(body, { attributes: true, attributeFilter: ['data-inspecting'], childList: true })
+        return { stop() { cancelAnimationFrame(frame); observer.disconnect(); sample(); return [...issues] } }
+      }, sameAside)
+      try {
+        await action()
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        assert.deepEqual(await monitor.evaluate(state => state.stop()), [], 'the existing split stays visible and in place through inspection')
+      } finally {
+        await monitor.evaluate(state => state.stop())
+        await monitor.dispose()
+      }
+    }
+    await checkStableInspector(async () => {
+      await inspectorOverview.getByRole('button', { name: '参数', exact: true }).click()
+      assert.equal(await inspectTab('参数').getAttribute('aria-selected'), 'true')
+    })
+    await inspector.getByText(/file_path/).first().waitFor()
+    await inspector.getByText(/untouched\.txt/).first().waitFor()
+    const parametersBounds = await inspector.boundingBox()
+    assert.ok(Math.abs(parametersBounds.y - openListFrame.top) <= 1
+      && Math.abs(parametersBounds.y + parametersBounds.height - openListFrame.bottom) <= 1,
+      'the short parameters tab still aligns with both edges of the list')
+    await screenshot('trajectory-tool-details')
+    await checkStableInspector(async () => {
+      await inspectTab('概述').click()
+      await inspectTab('参数').click()
+      assert.equal(await inspectTab('参数').getAttribute('aria-selected'), 'true')
+    })
+    await inspectTab('结果').click()
+    await inspector.getByRole('region', { name: '渲染结果', exact: true }).getByText(/keep this workspace file/).first().waitFor()
+    await inspector.getByRole('region', { name: '原始结果', exact: true }).getByText(/keep this workspace file/).first().waitFor()
+    await inspectTab('Schema').click()
+    await inspector.getByText(/file_path/).first().waitFor()
+    await inspectTab('计时').click()
+    await closeInspector.waitFor()
+    assert.equal(await readCall.getAttribute('aria-pressed'), 'true')
+    assert.equal(await rawToolbar.count(), 0)
+    const globCall = readable.locator('.dpt-trajectory-tool').filter({ has: page.getByText('查找文件', { exact: true }) })
+    await checkStableInspector(async () => {
+      await globCall.click()
+      await inspector.getByText(/\*\.txt/).first().waitFor()
+    }, { sameAside: false })
+    await closeInspector.click()
+    await inspector.waitFor({ state: 'detached' })
+    assert.deepEqual(await listFrame(), closedList, 'closing restores the full-width frame')
+    const original = button('DSH 原始视图', modes)
+    await original.press('Enter')
+    await rawToolbar.waitFor()
+    assert.equal(await original.getAttribute('aria-pressed'), 'true')
+    assert.equal(await trajectoryTab.getAttribute('aria-selected'), 'true')
+    await screenshot('trajectory-original')
+    await button('易读视图', modes).press('Enter')
+    await readable.waitFor()
+    assert.equal(await rawToolbar.count(), 0)
+    assert.equal(await trajectoryTab.count(), 1)
+    assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, 'mode changes stay inside the same document')
+    await screenshot('trajectory-readable')
+    await tabs.getByRole('tab', { name: '对话', exact: true }).click()
+    const toolProcess = page.locator('[data-turn-process="3"]')
+    await toolProcess.waitFor()
+    if (await toolProcess.getAttribute('aria-expanded') === 'false') await toolProcess.click()
+    const chatRead = page.locator('[data-tool="read"]')
+    await chatRead.waitFor({ state: 'attached' })
+    const stepProcess = page.locator('[data-step-process]').filter({ has: chatRead })
+      .locator('button[data-process-activity][aria-expanded="false"]:visible')
+    if (await stepProcess.count()) await stepProcess.click()
+    await chatRead.locator('[data-disclosure-row]').click()
+    await chatRead.getByRole('button', { name: '查看', exact: true }).press('Enter')
+    await closeInspector.waitFor()
+    await until(() => closeInspector.evaluate(node => document.activeElement === node), 'native tool inspection focuses the right-side panel')
+    assert.equal(await readCall.getAttribute('aria-pressed'), 'true')
+    await closeInspector.click()
+    assert.equal(await trajectoryTab.getAttribute('aria-selected'), 'true')
+    const stableTurn = await turns.first().elementHandle()
+    try {
+      await composer.fill(liveReview.prompt)
+      await composer.press('Enter')
+      const liveTurn = turns.filter({ hasText: liveReview.prompt })
+      await liveTurn.getByText(liveReview.reply, { exact: true }).waitFor()
+      const turnHead = liveTurn.locator('.dpt-trajectory-turn-head')
+      await turnHead.getByText('进行中', { exact: true }).waitFor({ timeout: 3000 })
+      await turnHead.getByText('已完成', { exact: true }).waitFor()
+      assert.ok(await stableTurn.evaluate(node => node.isConnected), 'streaming updates preserve existing cards')
+    } finally {
+      await stableTurn.dispose()
+    }
+    if (!desktop) {
+      await page.setViewportSize({ width: 760, height: 770 })
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await until(() => page.locator('body').evaluate(node => node.hasAttribute('data-ds-dark-theme')), 'dark trajectory palette')
+      assert.ok(await modes.isVisible(), 'the selector stays visible in a narrow window')
+      await turns.first().getByRole('button', { name: /助手步骤详情/ }).press('Enter')
+      await inspector.getByText('请求计时', { exact: true }).waitFor()
+      await screenshot('trajectory-assistant-inspector-dark')
+      await closeInspector.click()
+      await composer.fill(`${widthReview.prompt}\n${'UNBROKEN'.repeat(120)}`)
+      await composer.press('Enter')
+      const widthTurn = turns.filter({ hasText: widthReview.prompt })
+      const imageCall = widthTurn.locator('.dpt-trajectory-tool')
+      await imageCall.press('Enter')
+      await inspectTab('结果').click()
+      const image = inspector.getByRole('region', { name: '渲染结果', exact: true }).getByRole('img')
+      await until(() => image.evaluate(node => node.complete && node.naturalWidth >= 240), 'native result preview loads the attachment')
+      const trajectoryFrame = page.locator('.dpt-trajectory-frame')
+      async function checkTrajectoryWidth(label) {
+        const fits = await inspector.evaluate(aside => {
+          const pane = aside.closest('.dpt-trajectory-body').getBoundingClientRect()
+          const bounds = aside.getBoundingClientRect()
+          const list = aside.closest('.dpt-trajectory-body').querySelector('.dpt-trajectory-list')
+          const listStyle = getComputedStyle(list)
+          const listBounds = list.getBoundingClientRect()
+          const split = listStyle.visibility === 'visible'
+          const gap = bounds.left - listBounds.right
+          const img = aside.querySelector('img')?.getBoundingClientRect()
+          const composerHeight = Number.parseFloat(getComputedStyle(aside).getPropertyValue('--dsh-composer-height'))
+          return bounds.width > 0 && bounds.left >= pane.left - 1 && bounds.right <= pane.right + 1
+            && (!Number.isFinite(composerHeight) || bounds.bottom <= pane.bottom - composerHeight + 1)
+            && (!img || img.left >= bounds.left - 1 && img.right <= bounds.right + 1)
+            && Math.abs(listBounds.top - bounds.top) <= 1 && Math.abs(listBounds.bottom - bounds.bottom) <= 1
+            && (!split || gap >= 8 && gap <= 14
+              && list.scrollWidth <= list.clientWidth + 1 && listStyle.borderRadius === getComputedStyle(aside).borderRadius)
+        })
+        assert.ok(fits, `the original inspector and result fit ${label}`)
+        assert.equal(await inspectTab('结果').getAttribute('aria-selected'), 'true', 'resize preserves the selected tab')
+      }
+      await page.setViewportSize({ width: 1280, height: 770 })
+      await checkTrajectoryWidth('on desktop')
+      const openRightbar = page.locator('button[data-sidebar-right-expand]')
+      const closeRightbar = page.locator('[data-sidebar-right-open] button[data-sidebar-right-toggle]')
+      const wide = await trajectoryFrame.evaluate(node => node.clientWidth)
+      await openRightbar.click()
+      await until(() => trajectoryFrame.evaluate((node, width) => node.clientWidth < width - 100, wide), 'right sidebar narrows the trajectory pane')
+      await checkTrajectoryWidth('with the right sidebar open')
+      await inspectTab('概述').click()
+      const longPreview = inspectorOverview.locator('section').filter({ has: page.getByRole('button', { name: '结果', exact: true }) })
+        .locator(':scope > [data-summary-scroll-region]')
+      async function checkOverviewCardScroll() {
+        const metrics = await longPreview.evaluate(card => {
+          const body = card.closest('[role="tabpanel"]')
+          const sections = [...body.querySelectorAll(':scope > div > section')]
+          const lastCard = sections.at(-1)
+          const lastCardBounds = lastCard.getBoundingClientRect()
+          const resultHeading = card.previousElementSibling
+          const headingTop = resultHeading.getBoundingClientRect().top
+          const contentBottom = body.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(body).paddingBottom)
+          card.scrollTop = card.scrollHeight
+          return { cardScrollTop: card.scrollTop, cardScrollHeight: card.scrollHeight, cardClientHeight: card.clientHeight,
+            lastBottom: lastCard.getBoundingClientRect().bottom, contentBottom,
+            lastTopStable: lastCard.getBoundingClientRect().top === lastCardBounds.top,
+            headingStable: resultHeading.getBoundingClientRect().top === headingTop,
+            cardsHaveRoom: sections.every(section => {
+              const preview = section.querySelector('[data-summary-scroll-region]')
+              const style = getComputedStyle(preview)
+              return preview.clientHeight > Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom)
+            }),
+            bodyScrollTop: body.scrollTop, bodyScrollHeight: body.scrollHeight, bodyClientHeight: body.clientHeight }
+        })
+        assert.ok(metrics.cardScrollTop > 0 && metrics.cardScrollHeight - metrics.cardClientHeight - metrics.cardScrollTop <= 1,
+          'the overflowing result card owns its vertical scroll')
+        assert.ok(metrics.lastBottom >= metrics.contentBottom - 1 && metrics.lastTopStable && metrics.headingStable && metrics.cardsHaveRoom,
+          `overview cards fill the panel without moving their headings ${JSON.stringify(metrics)}`)
+        assert.ok(metrics.bodyScrollTop === 0 && metrics.bodyScrollHeight <= metrics.bodyClientHeight + 1,
+          'the overview tabpanel itself has no vertical scroll')
+      }
+      await screenshot('trajectory-tool-overview-dark-sidebar')
+      await checkOverviewCardScroll()
+      await inspectTab('结果').click()
+      await closeRightbar.click()
+      await openRightbar.waitFor()
+      for (const width of [760, 560, 375, 320]) {
+        await page.setViewportSize({ width, height: 770 })
+        await checkTrajectoryWidth(`at ${width}px`)
+        if (width === 375) await screenshot('trajectory-tool-inspector-mobile')
+      }
+      await page.setViewportSize({ width: 320, height: 580 })
+      await checkTrajectoryWidth('at 320px with reduced height')
+      const resultPanel = inspector.getByRole('tabpanel', { name: '结果', exact: true })
+      assert.ok(await resultPanel.evaluate(node => {
+        const tabs = node.previousElementSibling
+        const tabsTop = tabs.getBoundingClientRect().top
+        node.scrollTop = node.scrollHeight
+        return node.scrollTop > 0 && node.scrollHeight - node.clientHeight - node.scrollTop <= 1
+          && tabs.getBoundingClientRect().top === tabsTop
+      }), 'long results scroll to the end while the tabs stay in place')
+      await inspectTab('概述').click()
+      await checkOverviewCardScroll()
+      await checkStableInspector(async () => {
+        await inspectTab('参数').click()
+        await inspector.getByText(/long-directory/).first().waitFor()
+        const expandValue = inspector.getByRole('button', { name: '展开', exact: true }).first()
+        await expandValue.click()
+        await inspector.getByRole('button', { name: '收起', exact: true }).first().waitFor()
+      })
+      assert.ok(await inspector.evaluate(node => node.offsetHeight === node.closest('.dpt-trajectory-native-inspector').clientHeight),
+        'parameter expansion keeps the full narrow panel height')
+      await closeInspector.click()
+      await readable.waitFor()
+      await page.setViewportSize({ width: 760, height: 770 })
+      await original.click()
+      await rawToolbar.waitFor()
+      assert.ok(await rawToolbar.evaluate(node => node.getBoundingClientRect().height > 0), 'native controls remain usable in a narrow window')
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await original.waitFor()
+      assert.equal(await original.getAttribute('aria-pressed'), 'true', 'mode preference survives reopening the page')
+      await rawToolbar.waitFor()
+    }
     assert.deepEqual(pageErrors, [])
-    console.log(`PASS ${expectedVersion} native context charts, seven reported requests across five turns, two real tools, cumulative tokens and timed turns, narrow layouts and session switching`)
+    console.log(`PASS ${expectedVersion} native context charts, readable trajectory details, responsive layout, live updates and session switching`)
     break smoke
   }
   if (teamOnly) {

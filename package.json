@@ -1,7 +1,7 @@
 {
   "name": "dsh-powertools",
-  "version": "0.5.3",
-  "description": "DSH PowerTools for sessions, MCP, skills and prompt enhancement",
+  "version": "0.6.0",
+  "description": "Multi-folder workspaces, cross-project file search, session tools, MCP management, skills and prompt enhancement for DeepSeek Harness",
   "license": "MIT",
   "author": "MistRipple",
   "repository": {
@@ -34,6 +34,7 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
+    "docs/screenshots/*.png",
     "LICENSE",
     "lib",
     "icon.svg",

@@ -7,6 +7,7 @@ import { contextHistoryProjection } from './lib/context-history.js'
 import { sessionOperations } from './lib/sessions.js'
 import { agentTeamOperations, memberUsageProjection, teamActivityProjection } from './lib/agent-team.js'
 import { workspaceOperations } from './lib/workspaces.js'
+import { projectOperations } from './lib/projects.js'
 import { credentialOperations } from './lib/credentials.js'
 import { jobOperations, scheduleOperations } from './lib/tasks.js'
 import { instructionOperations } from './lib/instructions.js'
@@ -38,6 +39,7 @@ export function apply(ctx) {
     requiredServices.set(group, services)
     ctx.inject(services, child => child.effect(() => {
       const handler = setup(child)
+      if (!handler) return
       handlers.set(group, handler)
       return () => handlers.delete(group)
     }, `dsh-powertools ${group}`))
@@ -49,6 +51,7 @@ export function apply(ctx) {
   })
   feature('sessions', ['sessionPersistence', 'sessions', 'agents', 'workspaceRegistry', 'profileContext'], sessionOperations)
   feature('workspaces', ['sessionPersistence', 'sessions', 'workspaceRegistry'], workspaceOperations)
+  feature('projects', ['workspaceRegistry', 'agents', 'profileContext', 'sandboxPolicy'], projectOperations)
   feature('session-analysis', ['sessionQuery', 'workspaceRegistry'], sessionAnalyticsOperations)
   feature('agent-team', ['sessionQuery', 'sessions', 'sessionProjections', 'agents'], agentTeamOperations)
   feature('environment', ['agentPresets', 'sessionPersistence', 'workspaceRegistry', 'sessions', 'agents'], environmentOperations)
@@ -78,6 +81,8 @@ export function apply(ctx) {
         if (body.feature === 'capabilities') return reply({
           version: manifest.version, profilePath: ctx.get('profileContext')?.patchPath,
           sessionDelete: handlers.has('sessions'),
+          projects: handlers.has('projects'),
+          projectDirectoryPicker: ctx.get('directoryPicker')?.capability()?.kind ?? null,
           sessionSearch: Boolean(ctx.get('sessionQuery')),
           sessionAnalysis: handlers.has('session-analysis'), environment: handlers.has('environment'),
           agentTeam: handlers.has('agent-team'),

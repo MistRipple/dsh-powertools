@@ -17,6 +17,7 @@ const dashboardsOnly = process.env.DSH_SMOKE_DASHBOARDS_ONLY === '1'
 const contextOnly = process.env.DSH_SMOKE_CONTEXT_ONLY === '1'
 const teamOnly = process.env.DSH_SMOKE_TEAM_ONLY === '1'
 const skillDiffOnly = process.env.DSH_SMOKE_SKILL_DIFF_ONLY === '1'
+const projectsOnly = process.env.DSH_SMOKE_PROJECTS_ONLY === '1'
 const screenDirectory = process.env.DSH_SMOKE_SCREENSHOTS
 const playwright = process.env.DSH_PLAYWRIGHT_MODULE ?? 'playwright-core'
 assert(cli && expectedVersion, 'Usage: node tests/smoke.mjs <DSH cli .mjs> <version>')
@@ -1235,7 +1236,7 @@ smoke: try {
     }
     break smoke
   }
-  if (!enhanceOnly) {
+  if (!enhanceOnly && !projectsOnly) {
     let updateChecks = 0
     function countUpdateChecks(request) {
       if (request.method() !== 'POST' || !request.url().endsWith('/api/dsh-powertools')) return
@@ -1290,10 +1291,109 @@ smoke: try {
     const response = await fetch('api/dsh-powertools', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ feature, ...payload }) })
     return { status: response.status, value: await response.json() }
   }, { feature, payload })
-  assert.deepEqual((await api('capabilities')).value, {
+  const capabilities = (await api('capabilities')).value
+  assert.ok(['native', 'browse'].includes(capabilities.projectDirectoryPicker))
+  assert.deepEqual(capabilities, {
     version: manifest.version, profilePath: path.join(home, 'profiles', profile, 'cordis.patch.yml'),
-    sessionDelete: true, sessionSearch: true, sessionAnalysis: true, environment: true, mcp: true, credentials: true, skills: true, instructions: true, jobs: true, schedule: true, enhance: true, agentTeam: true,
+    sessionDelete: true, projects: true, projectDirectoryPicker: capabilities.projectDirectoryPicker, sessionSearch: true, sessionAnalysis: true, environment: true, mcp: true, credentials: true, skills: true, instructions: true, jobs: true, schedule: true, enhance: true, agentTeam: true,
   })
+  if (projectsOnly) {
+    // An existing source starts the real folder browser inside this test's temporary workspace.
+    const existing = path.join(cwd, 'Original source')
+    const folderName = 'LongFolderName'.repeat(6)
+    const child = path.join(cwd, folderName)
+    const destination = path.join(cwd, 'Browse only')
+    await mkdir(existing)
+    await mkdir(child)
+    await mkdir(path.join(destination, 'Nested folder'), { recursive: true })
+    const rule = path.join(child, 'AGENTS.md')
+    await writeFile(rule, '# Isolated project instructions\n')
+    const project = await api('projects', { action: 'create', name: 'Picker smoke', paths: [existing], writable: false })
+    assert.equal(project.status, 200, JSON.stringify(project.value))
+    const { workspaceId } = project.value
+    const workspaceRow = page.locator(`[data-row-key="workspace:${workspaceId}"]`)
+    await workspaceRow.click({ button: 'right' })
+    await page.getByRole('menuitem', { name: '管理工程目录', exact: true }).click()
+    const manager = page.getByRole('dialog', { name: '管理工程目录', exact: true })
+    await button('添加文件夹', manager).click()
+    const picker = page.getByRole('dialog', { name: '选择工程目录', exact: true })
+    const current = picker.getByRole('checkbox', { name: '勾选当前目录', exact: true })
+    const checkChild = picker.getByRole('checkbox', { name: `勾选 ${folderName}`, exact: true })
+    const filter = picker.getByRole('searchbox')
+    const entry = picker.getByRole('textbox', { name: '文件夹路径', exact: true })
+    const add = count => button(`添加已选（${count}）`, picker)
+    await checkChild.waitFor()
+    const viewport = page.viewportSize()
+    if (!desktop) await page.setViewportSize({ width: 390, height: 740 })
+    async function checkDialogFits(control) {
+      const bounds = await control.evaluate(node => {
+        const { left, right } = node.getBoundingClientRect()
+        return { left, right, viewport: innerWidth, scroll: node.scrollWidth, client: node.clientWidth }
+      })
+      assert.ok(bounds.left >= 0 && bounds.right <= bounds.viewport && bounds.scroll <= bounds.client + 1,
+        `the dialog and its contents fit the viewport horizontally: ${JSON.stringify(bounds)}`)
+    }
+    await checkDialogFits(picker)
+    assert.ok(await add(0).isDisabled())
+    await current.check()
+    assert.ok(await add(1).isEnabled())
+    await current.uncheck()
+    assert.ok(await add(0).isDisabled())
+    await current.check()
+    await checkChild.check()
+    assert.ok(await add(2).isEnabled())
+    await checkDialogFits(picker)
+    await filter.fill(folderName)
+    assert.equal(await button('Browse only', picker).count(), 0)
+    await button('输入路径', picker).click()
+    const missing = path.join(cwd, 'Missing folder')
+    await entry.fill(missing)
+    await entry.press('Enter')
+    await picker.getByRole('alert').waitFor()
+    assert.equal(await entry.inputValue(), missing)
+    assert.equal(await filter.inputValue(), folderName)
+    assert.ok(await checkChild.isChecked())
+    assert.ok(await current.isDisabled())
+    await entry.fill(`  ${destination}  `)
+    await button('前往', picker).click()
+    await button('Nested folder', picker).waitFor()
+    await entry.waitFor({ state: 'hidden' })
+    assert.equal(await filter.inputValue(), '')
+    assert.equal(await current.isChecked(), false)
+    assert.deepEqual((await api('projects', { action: 'read', workspaceId })).value.paths, [existing])
+    await add(2).click()
+    await manager.waitFor()
+    const selectedPaths = manager.getByRole('region', { name: '工程目录' }).getByRole('listitem').locator('[dir="ltr"]')
+    assert.deepEqual(await selectedPaths.allTextContents(), [existing, cwd, child])
+    await button('保存', manager).click()
+    await manager.waitFor({ state: 'hidden' })
+    assert.deepEqual((await api('projects', { action: 'read', workspaceId })).value.paths, [existing, cwd, child])
+
+    if (!desktop) await page.setViewportSize(viewport)
+    await button('工具箱').click()
+    await button('Skill', mainPanel).click()
+    await mainPanel.getByRole('combobox', { name: 'Skill 工作区' }).selectOption(workspaceId)
+    await button('指令文件', mainPanel).click()
+    const instruction = activePanel.locator('li[data-instruction-id]').filter({ has: button(`${folderName}/AGENTS.md`) })
+    await button(`${folderName}/AGENTS.md`, instruction).click()
+    await button('移除', instruction).click()
+    const removal = page.getByRole('dialog', { name: `移除 AGENTS.md（工程 · ${folderName}）`, exact: true })
+    const physicalPath = removal.getByText(rule, { exact: true })
+    if (!desktop) await page.setViewportSize({ width: 390, height: 740 })
+    await removal.waitFor()
+    await checkDialogFits(removal)
+    await physicalPath.waitFor()
+    if (!desktop) assert.ok(await physicalPath.evaluate(node => {
+      const text = document.createRange()
+      text.selectNodeContents(node)
+      return new Set([...text.getClientRects()].map(rect => rect.top)).size > 1
+    }), 'the full physical path wraps across lines on a narrow screen')
+    await button('取消', removal).click()
+    assert.equal(await readFile(rule, 'utf8'), '# Isolated project instructions\n')
+    assert.deepEqual(pageErrors, [])
+    console.log(`PASS ${expectedVersion} project picker selection, typed paths, saved sources and narrow instruction removal`)
+    break smoke
+  }
   if (skillDiffOnly) {
     const catalog = path.join(home, 'profiles', profile, 'powertools-skill-repositories')
     const skillName = 'dpt-upstream-test'

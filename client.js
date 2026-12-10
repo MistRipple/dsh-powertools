@@ -2,10 +2,53 @@ window.__ModuleLoader__.load({
   id: 'dsh-powertools',
   factory(require) {
     const React = require('react')
-    const { Button, IconChevronRightOutlineRegular, writeClipboard } = require('@deepseek-ai/dsh-client-ui-primitives')
+    const { Button, FileTypeIcon, GuideArtworkFiles, IconChevronRightOutlineRegular, writeClipboard } = require('@deepseek-ai/dsh-client-ui-primitives')
     const { createElement: h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } = React
     const PANEL = 'dsh-powertools'
     const SESSION_LOCALE = `${PANEL}.sessions`
+    const PROJECT_LOCALE = `${PANEL}.projects`
+    const projectLocales = {
+      zh: {
+        create: '创建项目', manage: '管理工程目录', name: '项目名称', folders: '工程目录', add: '添加文件夹',
+        namePlaceholderDefault: '留空默认使用「{name}」', namePlaceholderMulti: '多个工程目录须填写项目名称',
+        namePlaceholderEmpty: '输入项目名称（单目录可留空）', multiNameRequired: '包含多个工程目录时，请输入项目名称。',
+        nativeRoot: '原生根目录', remove: '移除 {name}', duplicate: '此文件夹已经添加。',
+        writable: '允许此项目的会话写入工程目录', accessNote: '写入权限的更改适用于之后启动的操作。',
+        browse: '选择工程目录', useFolder: '勾选当前目录', addSelected: '添加已选（{count}）',
+        selectFolder: '勾选 {name}', alreadyAdded: '已添加', selectedCount: '已选 {count} 个目录',
+        clearSelected: '清空', filterFolders: '筛选当前目录…', noMatchFolders: '当前目录没有匹配的文件夹。',
+        parentDir: '上一级目录', editPath: '输入路径', path: '文件夹路径',
+        go: '前往', back: '返回项目', closePicker: '关闭目录选择器', home: '个人目录', showHidden: '显示隐藏文件夹',
+        emptyFolder: '此处没有可显示的子文件夹。', truncated: '仅显示部分目录。可以输入完整路径前往。',
+        loading: '正在读取目录…', choosing: '正在打开文件夹选择器…', reading: '正在读取项目…', saving: '正在保存…', saved: '工程目录已保存。',
+        cancel: '取消', close: '关闭', save: '保存', retry: '重试', openFailed: '项目已创建，请从侧栏打开。',
+        filesTitle: '文件', filesGuideTitle: '浏览文件', filesGuideDesc: '查看和搜索当前项目下全部工程目录的文件',
+        filesSearch: '搜索文件名或路径…', filesToggleSearch: '搜索文件', filesRefresh: '刷新文件树',
+        filesShowHidden: '显示隐藏文件', filesEmpty: '当前目录为空', filesNoRoots: '当前会话没有关联的工程目录。',
+        filesMissing: '目录不存在或不可访问', filesSearching: '正在搜索文件…', filesNoMatches: '没有匹配的文件。',
+        filesTruncated: '仅显示部分结果，请输入更精确的关键词。', filesCopyPath: '复制路径', filesCopied: '已复制路径',
+      },
+      en: {
+        create: 'Create project', manage: 'Manage project folders', name: 'Project name', folders: 'Project folders', add: 'Add folder',
+        namePlaceholderDefault: 'Defaults to "{name}" if left blank', namePlaceholderMulti: 'Project name is required for multiple folders',
+        namePlaceholderEmpty: 'Enter project name (optional for a single folder)', multiNameRequired: 'Enter a project name when linking multiple folders.',
+        nativeRoot: 'Native root', remove: 'Remove {name}', duplicate: 'This folder is already in the project.',
+        writable: 'Allow sessions in this project to write to these folders', accessNote: 'Changes to write access apply to new operations.',
+        browse: 'Select project folders', useFolder: 'Select current folder', addSelected: 'Add selected ({count})',
+        selectFolder: 'Select {name}', alreadyAdded: 'Added', selectedCount: '{count} selected',
+        clearSelected: 'Clear', filterFolders: 'Filter folders here…', noMatchFolders: 'No matching folders here.',
+        parentDir: 'Parent folder', editPath: 'Enter path', path: 'Folder path',
+        go: 'Go', back: 'Back to project', closePicker: 'Close folder picker', home: 'Home folder', showHidden: 'Show hidden folders',
+        emptyFolder: 'There are no visible subfolders here.', truncated: 'Only some folders are listed. Enter a full path to go there directly.',
+        loading: 'Loading folders…', choosing: 'Opening folder picker…', reading: 'Loading project…', saving: 'Saving…', saved: 'Project folders saved.',
+        cancel: 'Cancel', close: 'Close', save: 'Save', retry: 'Retry', openFailed: 'The project was created. Open it from the sidebar.',
+        filesTitle: 'Files', filesGuideTitle: 'Browse files', filesGuideDesc: 'Explore and search across all folders in this project',
+        filesSearch: 'Search files by name or path…', filesToggleSearch: 'Search files', filesRefresh: 'Refresh file tree',
+        filesShowHidden: 'Show hidden files', filesEmpty: 'Folder is empty', filesNoRoots: 'No project folders are linked to this session.',
+        filesMissing: 'Folder is missing or inaccessible', filesSearching: 'Searching files…', filesNoMatches: 'No matching files.',
+        filesTruncated: 'Showing partial results. Refine your search for more.', filesCopyPath: 'Copy path', filesCopied: 'Path copied',
+      },
+    }
     const sessionLocales = {
       en: {
         teamActivity: 'Collaboration activity', teamActivityDetail: 'Event details', teamAll: 'All', teamMessage: 'Message', teamReport: 'Report', teamDelegation: 'Delegation',
@@ -336,6 +379,14 @@ window.__ModuleLoader__.load({
         ['path', { d: 'M12 17v5' }],
         ['path', { d: 'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z' }],
       ],
+      search: [
+        ['circle', { cx: 11, cy: 11, r: 8 }],
+        ['path', { d: 'm21 21-4.3-4.3' }],
+      ],
+      'arrow-up': [
+        ['path', { d: 'm5 12 7-7 7 7' }],
+        ['path', { d: 'M12 19V5' }],
+      ],
     }
 
     function Icon({ name, size = 14, className = '' }) {
@@ -471,7 +522,7 @@ window.__ModuleLoader__.load({
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dpt-accent));
   outline-offset: 1px;
 }
-.dpt :is(input:not([type='checkbox']), select, textarea) {
+.dpt :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
   min-width: 0; max-width: 100%; height: 30px; padding: 0 10px; color: inherit;
   border: .5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-sm, 8px);
   background: var(--dsw-alias-bg-layer-3);
@@ -877,9 +928,166 @@ window.__ModuleLoader__.load({
 .dpt-skill-diff-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 10px; }
 .dpt-skill-diff-sides > section { min-width: 0; }
 .dpt-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.dpt-modal-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.dpt-modal-head > button { flex-shrink: 0; }
+.dpt-project-dialog { box-sizing: border-box; width: min(540px, calc(100vw - 32px)); }
+.dpt-project-dialog .dpt-modal-head { margin-bottom: 18px; }
+.dpt-project-dialog .dpt-modal-head > button { flex: none; padding: 0; width: 32px; height: 32px; }
+.dpt-project-fields { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.dpt-project-name > input, .dpt-project-path > input { width: 100%; min-width: 0; }
+.dpt-project-sources { display: grid; gap: 8px; min-width: 0; }
+.dpt-project-sources h3 { color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; margin: 0; }
+.dpt-project-folders {
+  display: grid; gap: 8px; border: 1px solid var(--dpt-line); border-radius: var(--dsw-radius-md, 10px);
+  background: var(--dpt-entry); padding: 8px; min-width: 0;
+}
+.dpt-project-folders[data-empty] { min-height: 100px; place-content: center; }
+.dpt-project-folders > span { justify-self: start; }
+.dpt-project-rows { list-style: none; padding: 0; margin: 0; max-height: min(230px, 33dvh); overflow: auto; }
+.dpt-project-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; }
+.dpt-project-row + .dpt-project-row { border-top: 1px solid var(--dpt-line); }
+.dpt-project-row > svg { flex: none; color: var(--dsw-alias-label-secondary); }
+.dpt-project-row-name { display: grid; flex: 1; min-width: 0; }
+.dpt-project-row-name > .dpt-mono { font-size: 11px; }
+.dpt-project-primary, .dpt-project-write { display: flex; align-items: center; gap: 6px; }
+.dpt-project-primary { flex: none; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.dpt-project-primary > span:not([data-selected]) { visibility: hidden; }
+.dpt-project-write { font-size: 12px; }
+.dpt-project-primary input, .dpt-project-write input { margin: 0; accent-color: var(--dsw-alias-brand-primary); }
+.dpt-project-help { margin-block-start: 4px; font-size: 11px; }
+.dpt-project-actions { padding-top: 16px; }
+.dpt-project-path { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dpt-project-dialog.dpt :is(.dpt-project-name, .dpt-project-path) > input:focus-visible {
+  outline-offset: -1px; border-color: transparent;
+}
+.dpt-project-browser { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 8px; }
+.dpt-project-browser:focus { outline: 0; }
+.dpt-project-location { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.dpt-project-crumbs {
+  display: flex; flex: 1 1 0; align-items: center; min-width: 0; gap: 3px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.dpt-project-location > *, .dpt-project-crumbs > * { flex-shrink: 0; }
+.dpt-project-location > .dpt-project-crumbs { flex-shrink: 1; }
+.dpt-project-crumbs svg, .dpt-project-directory > svg:last-child { color: var(--dsw-alias-label-tertiary); }
+.dpt .dpt-project-crumbs button, .dpt-project-current-crumb {
+  max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 5px;
+}
+.dpt .dpt-project-crumbs button { padding-inline: 5px; color: var(--dsw-alias-label-secondary); }
+.dpt .dpt-project-crumbs button:focus-visible { outline-offset: -2px; }
+.dpt-project-current-crumb { font-weight: 600; }
+.dpt-project-browser-pane {
+  block-size: min(280px, 39dvh); min-block-size: 90px; overflow: auto; overscroll-behavior: contain;
+  scrollbar-gutter: stable; border: 1px solid var(--dpt-line); border-radius: var(--dsw-radius-md, 10px);
+  background: var(--dpt-entry);
+}
+.dpt-project-browser-pane > ul { list-style: none; padding: 4px; display: grid; gap: 1px; }
+.dpt-project-dir-row {
+  display: flex; align-items: center; gap: 4px; min-width: 0; border-radius: 6px; padding-inline-start: 6px;
+}
+.dpt-project-dir-row:hover { background: var(--dpt-hover); }
+.dpt-project-dir-row[data-selected] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent); }
+.dpt-project-dir-check {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 24px; height: 28px; cursor: pointer;
+}
+.dpt-project-dir-check input { margin: 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
+.dpt-project-dir-check input:disabled { cursor: default; }
+.dpt .dpt-project-directory {
+  display: flex; justify-content: flex-start; flex: 1 1 0; min-width: 0; min-height: 32px;
+  text-align: start; background: transparent; border: 0; box-shadow: none;
+}
+.dpt .dpt-project-directory:hover { background: transparent; }
+.dpt .dpt-project-directory:focus-visible { outline-offset: -2px; }
+.dpt-project-directory > span:first-of-type { flex: 1; min-width: 0; }
+.dpt-project-dir-added {
+  flex: none; font-size: 11px; color: var(--dsw-alias-label-tertiary); padding-inline: 4px;
+}
+.dpt-project-browser-filter { display: flex; align-items: center; gap: 6px; }
+.dpt-project-browser-filter > input { flex: 1 1 0; min-width: 0; height: 30px; font-size: 12.5px; }
+.dpt-project-browser-filter > label { flex: none; }
+.dpt-project-selected-tray {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 10px;
+  border: 1px solid var(--dpt-line); border-radius: var(--dsw-radius-md, 10px);
+  background: var(--dpt-entry); font-size: 12px;
+}
+.dpt-project-selected-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dpt-project-selected-chips {
+  display: flex; flex-wrap: wrap; gap: 5px; max-height: 68px; overflow-y: auto;
+}
+.dpt-project-chip {
+  display: inline-flex; box-sizing: border-box; align-items: center; gap: 4px; max-width: 100%; min-width: 0;
+  padding: 2px 6px 2px 8px; border-radius: 999px; font-size: 11.5px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+.dpt-project-chip > button {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer;
+}
+.dpt-project-chip > button:hover { background: var(--dpt-hover); color: var(--dsw-alias-label-primary); }
+.dpt-project-browser-status { padding: 12px; }
+.dpt-project-browser-footer {
+  display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center;
+  gap: 8px; padding-top: 10px; border-top: 1px solid var(--dpt-line);
+}
+.dpt-project-browser-footer .dpt-actions { margin-inline-start: auto; }
+@container (max-width: 400px) {
+  .dpt-project-dialog .dpt-project-name > input, .dpt-project-dialog .dpt-project-path > input { font-size: 16px; }
+}
+.dpt-files-tab {
+  display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0;
+  background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
+}
+.dpt-files-head {
+  display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+  border-bottom: .5px solid var(--dpt-line); flex: none; min-width: 0;
+}
+.dpt-files-head-title {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 500;
+}
+.dpt-files-head-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.dpt-files-search-bar {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  border-bottom: .5px solid var(--dpt-line); flex: none;
+}
+.dpt-files-search-bar > input { flex: 1 1 0; height: 28px; font-size: 12.5px; }
+.dpt-files-body {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 4px 16px;
+}
+.dpt-files-tree, .dpt-files-tree ul { list-style: none; margin: 0; padding: 0; }
+.dpt-files-root + .dpt-files-root { margin-top: 6px; padding-top: 6px; border-top: .5px solid var(--dpt-line); }
+.dpt-files-item { display: flex; align-items: center; min-width: 0; border-radius: 6px; transition: background var(--dpt-ease); }
+.dpt-files-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dpt-files-row {
+  display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: 6px;
+  padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit;
+  cursor: pointer; text-align: start; font-size: 12.5px; line-height: 20px;
+}
+.dpt-files-row-copy {
+  flex: none; opacity: 0; margin-inline-end: 4px;
+  transition: opacity var(--dpt-ease);
+}
+.dpt-files-item:hover .dpt-files-row-copy,
+.dpt-files-item:focus-within .dpt-files-row-copy { opacity: 1; }
+.dpt-files-row-root { font-weight: 600; color: var(--dsw-alias-label-primary); }
+.dpt-files-row-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dpt-files-row-sub { color: var(--dpt-muted); font-size: 11px; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dpt-files-caret {
+  display: inline-grid; place-items: center; width: 14px; height: 14px; flex: none; color: var(--dpt-muted);
+  transition: transform var(--dpt-ease);
+}
+.dpt-files-caret[data-open='true'] { transform: rotate(90deg); }
+.dpt-files-status { padding: 8px 12px; color: var(--dpt-muted); font-size: 12px; }
+.dpt-files-title-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .dpt-confirm-list { display: grid; gap: 8px; }
 .dpt-confirm-list > section { padding: 8px 10px; border-radius: var(--dsw-radius-sm, 8px); background: var(--dpt-module); }
-.dpt-confirm-list ul { padding-inline-start: 18px; }
+.dpt-confirm-list ul { padding-inline-start: 18px; overflow-wrap: anywhere; }
 .dpt pre { margin: 0; font: inherit; border: .5px solid var(--dpt-line); border-radius: var(--dsw-radius-sm, 8px); background: var(--dpt-entry); padding: 10px; max-height: 38dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dpt-composer { display: inline-flex; gap: 6px; align-items: center; container-type: normal; }
 .dpt-composer-action--fallback {
@@ -1335,7 +1543,7 @@ window.__ModuleLoader__.load({
       return bind
     }
 
-    function Modal({ title, close, closeLabel = '关闭', busy = false, review = false, children }) {
+    function Modal({ title, close, closeLabel = '关闭', busy = false, review = false, className = '', iconOnlyClose = false, trapTab = false, children }) {
       const dialog = useRef(null)
       const heading = React.useId()
       useLayoutEffect(() => {
@@ -1345,11 +1553,338 @@ window.__ModuleLoader__.load({
         return () => node.close()
       }, [])
       return h('dialog', {
-        ref: dialog, className: `dpt dpt-modal${review ? ' dpt-review' : ''}`, 'aria-labelledby': heading,
+        ref: dialog, className: `dpt dpt-modal${review ? ' dpt-review' : ''}${className ? ` ${className}` : ''}`, 'aria-labelledby': heading,
         onCancel: e => { e.preventDefault(); if (!busy) close() },
+        onKeyDown: trapTab ? event => {
+          if (event.key !== 'Tab' || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
+          const focusable = [...event.currentTarget.querySelectorAll('button, input, [tabindex]')].filter(control =>
+            control.tabIndex >= 0 && !control.matches(':disabled') && control.getClientRects().length > 0)
+          const first = focusable[0]
+          const last = focusable.at(-1)
+          if (first && event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault()
+            const next = event.shiftKey ? last : first
+            next.focus()
+          }
+        } : undefined,
       },
       h('style', null, css),
-      h('header', { className: 'dpt-modal-head' }, h('h2', { id: heading }, title), button(closeLabel, close, { icon: 'x', iconSize: 13, disabled: busy })), children)
+      h('header', { className: 'dpt-modal-head' }, h('h2', { id: heading }, title),
+        iconOnlyClose ? iconButton(closeLabel, 'x', close, { disabled: busy })
+          : button(closeLabel, close, { icon: 'x', iconSize: 13, disabled: busy })), children)
+    }
+
+    const projectFolderName = path => path.split(/[\\/]/).filter(Boolean).at(-1) || path
+    const projectParentFolder = value => {
+      if (!value) return undefined
+      const trimmed = value.replace(/[\\/]+$/, '')
+      const sep = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+      if (sep < 0) return undefined
+      if (sep === 0) return '/'
+      if (sep === 2 && /^[A-Za-z]:/.test(trimmed)) return `${trimmed.slice(0, 3)}`
+      return trimmed.slice(0, sep)
+    }
+
+    function ProjectFolderBrowser({ startPath, existingPaths = [], t, back, onPick }) {
+      const [location, setLocation] = useState({ path: startPath })
+      const [state, setState] = useState({})
+      const [pathDraft, setPathDraft] = useState(null)
+      const [showHidden, setShowHidden] = useState(false)
+      const [filter, setFilter] = useState('')
+      const [selected, setSelected] = useState([])
+      const section = useRef(null)
+      const trail = useRef(null)
+      const pane = useRef(null)
+      const input = useRef(null)
+      const edit = useRef(null)
+      const restoreEditFocus = useRef(false)
+      const listedLocation = useRef(null)
+      const existingSet = new Set(existingPaths)
+      const selectedSet = new Set(selected)
+      const { listing } = state
+      const pending = state.location !== location || state.showHidden !== showHidden
+      const error = pending ? '' : state.error
+      const editing = pathDraft !== null
+      const focusSection = () => section.current?.focus({ preventScroll: true })
+
+      useLayoutEffect(() => { section.current.focus({ preventScroll: true }) }, [])
+      useLayoutEffect(() => {
+        if (editing) input.current?.focus({ preventScroll: true })
+        else if (restoreEditFocus.current) {
+          restoreEditFocus.current = false
+          edit.current?.querySelector('button')?.focus({ preventScroll: true })
+        }
+      }, [editing])
+      useLayoutEffect(() => {
+        if (trail.current) trail.current.scrollLeft = trail.current.scrollWidth
+      }, [listing?.path, editing])
+      useLayoutEffect(() => { if (pane.current) pane.current.scrollTop = 0 }, [listing?.path])
+      useEffect(() => {
+        const controller = new AbortController()
+        request('projects', { action: 'browse', path: location.path, showHidden }, controller.signal).then(nextListing => {
+          if (controller.signal.aborted) return
+          setState({ location, showHidden, listing: nextListing })
+          if (location.submittedDraft !== undefined && listedLocation.current !== location) {
+            setFilter('')
+            restoreEditFocus.current = true
+            setPathDraft(draft => draft === location.submittedDraft ? null : draft)
+          }
+          listedLocation.current = location
+        }).catch(err => {
+          if (!controller.signal.aborted) setState(previous => ({
+            location, showHidden, listing: previous.listing, error: err.message,
+          }))
+        })
+        return () => controller.abort()
+      }, [location, showHidden])
+
+      function navigate(nextPath) {
+        setPathDraft(null)
+        setFilter('')
+        setLocation({ path: nextPath })
+        focusSection()
+      }
+
+      function cancelPath() {
+        if (location.submittedDraft !== undefined && (pending || error)) {
+          if (listing) {
+            const restored = { path: listing.path }
+            setLocation(restored)
+            setState({ location: restored, showHidden, listing })
+          } else setLocation({ path: startPath })
+        }
+        restoreEditFocus.current = true
+        setPathDraft(null)
+      }
+
+      function go(event) {
+        event.preventDefault()
+        if (pathDraft?.trim() && !pending) setLocation({ path: pathDraft.trim(), submittedDraft: pathDraft })
+      }
+
+      function toggleSelect(targetPath) {
+        if (existingSet.has(targetPath)) return
+        setSelected(prev => prev.includes(targetPath) ? prev.filter(item => item !== targetPath) : [...prev, targetPath])
+      }
+
+      const needle = filter.trim().toLowerCase()
+      const allEntries = listing?.entries ?? []
+      const entries = needle ? allEntries.filter(entry => entry.name.toLowerCase().includes(needle)) : allEntries
+      const canUseCurrent = Boolean(listing && !pending && !error && !editing && !existingSet.has(listing.path))
+      const nextBrowsePath = selected.length === 1 && selected[0] === listing?.path
+        ? listing.parent ?? listing.path : listing?.path ?? startPath
+
+      return h('section', { ref: section, tabIndex: -1, className: 'dpt-project-browser', 'aria-label': t('browse') },
+        editing ? h('form', { className: 'dpt-project-path', onSubmit: go }, h('input', {
+          type: 'text', ref: input, 'aria-label': t('path'), placeholder: t('path'), value: pathDraft, dir: 'ltr', spellCheck: false,
+          onChange: event => setPathDraft(event.target.value),
+          onKeyDown: event => {
+            if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); cancelPath() }
+          },
+        }), button(t('go'), undefined, { type: 'submit', disabled: pending || !pathDraft.trim() }),
+        iconButton(t('cancel'), 'x', cancelPath, { type: 'button' }))
+          : h('nav', { className: 'dpt-project-location', 'aria-label': t('path') },
+            iconButton(t('home'), 'folder', () => navigate(undefined)),
+            listing?.parent && iconButton(t('parentDir'), 'arrow-up', () => navigate(listing.parent), { type: 'button' }),
+            h('div', { ref: trail, dir: 'ltr', className: 'dpt-project-crumbs' },
+              listing?.crumbs.map((crumb, index) => h(React.Fragment, { key: crumb.path },
+                index > 0 && h(IconChevronRightOutlineRegular, { size: 12, 'aria-hidden': true }),
+                crumb.path === listing.path
+                  ? h('span', { className: 'dpt-project-current-crumb', 'aria-current': 'location', title: crumb.path }, crumb.name)
+                  : button(crumb.name, () => navigate(crumb.path), { type: 'button', title: crumb.path })))),
+            h('span', { ref: edit }, button(t('editPath'), () => setPathDraft(listing?.path ?? location.path ?? ''), { type: 'button' }))),
+        h('div', { className: 'dpt-project-browser-filter' },
+          h('input', {
+            type: 'search', value: filter, placeholder: t('filterFolders'), 'aria-label': t('filterFolders'),
+            onChange: event => setFilter(event.target.value),
+            onKeyDown: event => { if (event.key === 'Escape' && filter) { event.stopPropagation(); setFilter('') } },
+          }),
+          h('label', { className: 'dpt-project-write', title: listing?.path }, h('input', {
+            type: 'checkbox', checked: Boolean(listing && (existingSet.has(listing.path) || selectedSet.has(listing.path))),
+            disabled: !canUseCurrent, onChange: () => toggleSelect(listing.path),
+          }), t('useFolder'))),
+        h('div', { ref: pane, className: 'dpt-project-browser-pane', 'aria-busy': pending || undefined },
+          pending && muted(t('loading'), { role: 'status', className: 'dpt-muted dpt-project-browser-status' }),
+          error && h('div', { className: 'dpt-project-browser-status' }, feedback(error, true),
+            button(t('retry'), () => setLocation({ ...location }), { type: 'button' })),
+          listing && (entries.length ? h('ul', null, entries.map(entry => {
+            const isExisting = existingSet.has(entry.path)
+            const isSelected = selectedSet.has(entry.path)
+            return h('li', { key: entry.path, className: 'dpt-project-dir-row', 'data-selected': (isSelected || isExisting) || undefined },
+              h('label', { className: 'dpt-project-dir-check', title: isExisting ? t('alreadyAdded') : t('selectFolder', { name: entry.name }) },
+                h('input', {
+                  type: 'checkbox', checked: isExisting || isSelected, disabled: isExisting,
+                  'aria-label': t('selectFolder', { name: entry.name }),
+                  onChange: () => toggleSelect(entry.path),
+                })),
+              button(h(React.Fragment, null,
+                h('span', { className: 'dpt-ellipsis' }, entry.name),
+                isExisting && h('span', { className: 'dpt-project-dir-added' }, t('alreadyAdded')),
+                h(IconChevronRightOutlineRegular, { size: 13, 'aria-hidden': true })),
+              () => navigate(entry.path),
+              { type: 'button', icon: 'folder', className: 'dpt-project-directory', title: entry.path }))
+          })) : !pending && !error && muted(t(needle ? 'noMatchFolders' : 'emptyFolder'), { role: 'status', className: 'dpt-muted dpt-project-browser-status' }))),
+        listing?.truncated && muted(t('truncated')),
+        selected.length > 0 && h('div', { className: 'dpt-project-selected-tray' },
+          h('div', { className: 'dpt-project-selected-head' },
+            h('span', null, t('selectedCount', { count: selected.length })),
+            button(t('clearSelected'), () => setSelected([]), { type: 'button' })),
+          h('div', { className: 'dpt-project-selected-chips' }, selected.map(item => h('span', { key: item, className: 'dpt-project-chip', title: item },
+            h('span', { className: 'dpt-ellipsis', dir: 'auto' }, projectFolderName(item)),
+            h('button', {
+              type: 'button', 'aria-label': t('remove', { name: projectFolderName(item) }),
+              onClick: () => toggleSelect(item),
+            }, h(Icon, { name: 'x', size: 11 })))))),
+        h('div', { className: 'dpt-project-browser-footer' },
+          h('label', { className: 'dpt-project-write' }, h('input', { type: 'checkbox', checked: showHidden,
+            onChange: event => setShowHidden(event.target.checked) }), t('showHidden')),
+          h('div', { className: 'dpt-actions' }, button(t('back'), back, { type: 'button' }),
+            primary(t('addSelected', { count: selected.length }), () => onPick(selected, nextBrowsePath), {
+              type: 'button', disabled: selected.length === 0,
+            }))))
+    }
+
+    function ProjectDialog({ initial, close, onSaved, t }) {
+      const [name, setName] = useState(initial?.name ?? '')
+      const [paths, setPaths] = useState(initial?.paths ?? [])
+      const [writable, setWritable] = useState(initial ? Boolean(initial.writable) : true)
+      const [activity, setActivity] = useState('')
+      const [error, setError] = useState('')
+      const nextBrowsePath = useRef(undefined)
+      const addButton = useRef(null)
+      const restoreAddFocus = useRef(false)
+      const active = useRef(false)
+      const lifetime = useRef(null)
+      const legacyNative = Boolean(initial && !initial.managed && initial.primaryPath)
+      const singleDefaultName = paths.length === 1 ? projectFolderName(paths[0]) : ''
+      const effectiveName = name.trim() || singleDefaultName
+      const needsExplicitName = paths.length > 1 && !name.trim()
+      const busy = activity === 'saving'
+      const browsing = activity === 'browse'
+      useEffect(() => {
+        const controller = new AbortController()
+        lifetime.current = controller
+        return () => controller.abort()
+      }, [])
+      useLayoutEffect(() => {
+        if (!activity && restoreAddFocus.current) {
+          restoreAddFocus.current = false
+          addButton.current?.querySelector('button')?.focus()
+        }
+      }, [activity, paths])
+
+      function addPaths(incoming) {
+        const additions = incoming.filter(item => item && !paths.includes(item))
+        if (!additions.length) { setError(t('duplicate')); return }
+        setPaths([...paths, ...additions])
+        setError('')
+      }
+
+      function remove(path) {
+        const next = paths.filter(item => item !== path)
+        restoreAddFocus.current = true
+        setPaths(next)
+        setError('')
+      }
+
+      function closeBrowser() {
+        restoreAddFocus.current = true
+        setActivity('')
+      }
+
+      function addFolder() {
+        if (active.current) return
+        setError('')
+        setActivity('browse')
+      }
+
+      async function save(event) {
+        event.preventDefault()
+        if (active.current || !paths.length || !effectiveName) return
+        active.current = true
+        setActivity('saving')
+        setError('')
+        const signal = lifetime.current.signal
+        try {
+          const data = await request('projects', {
+            action: initial ? 'update' : 'create', workspaceId: initial?.workspaceId, revision: initial?.revision,
+            name: effectiveName, paths, writable,
+          }, signal)
+          if (!signal.aborted) onSaved(data)
+        } catch (reason) {
+          if (!signal.aborted) setError(reason.message)
+        } finally {
+          active.current = false
+          if (!signal.aborted) setActivity('')
+        }
+      }
+
+      const namePlaceholder = paths.length === 1
+        ? t('namePlaceholderDefault', { name: singleDefaultName })
+        : paths.length > 1
+          ? t('namePlaceholderMulti')
+          : t('namePlaceholderEmpty')
+
+      return h(Modal, { title: t(browsing ? 'browse' : initial ? 'manage' : 'create'), closeLabel: t(browsing ? 'closePicker' : 'close'),
+        close: browsing ? closeBrowser : close, busy, className: 'dpt-project-dialog', iconOnlyClose: true, trapTab: true,
+      }, browsing ? h(ProjectFolderBrowser, {
+        startPath: nextBrowsePath.current ?? projectParentFolder(paths.at(-1)),
+        existingPaths: paths, t, back: closeBrowser,
+        onPick: (picked, nextLocation) => {
+          nextBrowsePath.current = nextLocation
+          addPaths(picked)
+          closeBrowser()
+        },
+      }) : h('form', { onSubmit: save },
+        h('fieldset', { className: 'dpt-project-fields', disabled: busy },
+          h('div', null,
+            h('label', { className: 'dpt-field dpt-project-name' }, h('span', null, t('name')),
+              h('input', { type: 'text', value: name, placeholder: namePlaceholder, autoComplete: 'off', 'data-dpt-initial-focus': true,
+                onChange: event => { setName(event.target.value); setError('') } })),
+            needsExplicitName && muted(t('multiNameRequired'), { className: 'dpt-muted dpt-project-help' })),
+          h('section', { className: 'dpt-project-sources', 'aria-label': t('folders') }, h('h3', null, t('folders')),
+            h('div', { className: 'dpt-project-folders', 'data-empty': !paths.length || undefined },
+              paths.length > 0 && h('ul', { className: 'dpt-project-rows' }, paths.map(path => {
+                const folder = projectFolderName(path)
+                const label = paths.some(other => other !== path && projectFolderName(other) === folder) ? path : folder
+                const lockedNativeRoot = legacyNative && path === initial.primaryPath
+                return h('li', { className: 'dpt-project-row', key: path }, h(Icon, { name: 'folder', size: 16 }),
+                  h('span', { className: 'dpt-project-row-name', title: path }, h('strong', { className: 'dpt-ellipsis', dir: 'auto' }, folder),
+                    h('span', { className: 'dpt-mono dpt-muted dpt-ellipsis', dir: 'ltr' }, path)),
+                  lockedNativeRoot
+                    ? h('span', { className: 'dpt-project-primary' }, t('nativeRoot'))
+                    : iconButton(t('remove', { name: label }), 'x', () => remove(path), { type: 'button' }))
+              })),
+              h('span', { ref: addButton, tabIndex: -1 }, button(t('add'), addFolder, { type: 'button', icon: 'folder-plus' })))),
+          paths.length > 0 && (!legacyNative || paths.length > 1) && h('div', null, h('label', { className: 'dpt-project-write' }, h('input', {
+            type: 'checkbox', checked: writable, onChange: event => setWritable(event.target.checked),
+          }), t('writable')), initial && muted(t('accessNote'), { className: 'dpt-muted dpt-project-help' }))),
+        error && feedback(error, true),
+        h('div', { className: 'dpt-actions dpt-project-actions' }, button(t('cancel'), close, { type: 'button', disabled: busy }),
+          primary(t(activity === 'saving' ? 'saving' : initial ? 'save' : 'create'), undefined, {
+            type: 'submit', disabled: busy || !paths.length || !effectiveName, 'aria-busy': activity === 'saving' || undefined,
+          }))))
+    }
+
+    function ManageProjectDialog({ workspaceId, close, onSaved, t }) {
+      const [state, setState] = useState({})
+      const [revision, setRevision] = useState(0)
+      useEffect(() => {
+        const controller = new AbortController()
+        request('projects', { action: 'read', workspaceId }, controller.signal).then(data => {
+          if (!controller.signal.aborted) setState({ data })
+        }).catch(error => {
+          if (!controller.signal.aborted) setState({ error: error.message })
+        })
+        return () => controller.abort()
+      }, [workspaceId, revision])
+      return state.data
+        ? h(ProjectDialog, { initial: state.data, close, onSaved, t })
+        : h(Modal, { title: t('manage'), closeLabel: t('close'), close, className: 'dpt-project-dialog', iconOnlyClose: true, trapTab: true },
+          state.error ? feedback(state.error, true) : muted(t('reading'), { role: 'status' }),
+          h('div', { className: 'dpt-actions dpt-project-actions' }, button(t('cancel'), close),
+            state.error && primary(t('retry'), () => { setState({}); setRevision(revision + 1) })))
     }
 
     function useAction() {
@@ -3743,7 +4278,7 @@ window.__ModuleLoader__.load({
         row.exists && row.mtimeMs > 0 ? formatShortTime(row.mtimeMs) : '',
       ].filter(Boolean)
 
-      const badge = !row.exists ? '未创建' : row.symlink ? '符号链接' : row.editable ? '已生效' : '只读'
+      const badge = !row.exists ? '未创建' : row.symlink ? '符号链接' : row.editable ? '可编辑' : '只读'
       const tone = !row.exists ? 'idle' : row.editable ? 'ready' : 'idle'
 
       const quickActions = h(React.Fragment, null,
@@ -3805,10 +4340,10 @@ window.__ModuleLoader__.load({
               button('关闭预览', () => setPreview(null), { icon: 'x', iconSize: 13 }))),
           h('pre', { className: 'dpt-mono', dir: 'ltr' }, preview.content || '（空文件）'))),
       preview && removal && h(Confirm, {
-        title: `移除 ${row.displayPath}`,
+        title: `移除 ${preview.name}（${preview.scopeLabel}）`,
         label: '确认移除',
-        removed: [`指令文件 ${row.displayPath}`],
-        preserved: ['Profile 恢复目录中的原始文件备份', '其他工作区与全局指令文件'],
+        removed: [preview.path],
+        preserved: ['Profile 恢复目录中的原始文件备份'],
         close: () => setRemoval(false),
         confirm: async () => {
           const result = await request('instructions', { action: 'remove', workspaceId, id: row.id, revision: preview.revision, confirm: row.id })
@@ -3849,7 +4384,7 @@ window.__ModuleLoader__.load({
 
       return h(PanelSection, {
         title: '指令文件',
-        summary: rows ? `${activeRows.length} 个已生效${totalBytes > 0 ? ` · 共 ${formatBytes(totalBytes)}` : ''}` : undefined,
+        summary: rows ? `已有 ${activeRows.length} 个文件${totalBytes > 0 ? ` · 共 ${formatBytes(totalBytes)}` : ''}` : undefined,
       },
       feedback(error, true, () => setError('')),
       rows?.length > 0
@@ -6400,6 +6935,484 @@ window.__ModuleLoader__.load({
       })
     }
 
+    function encodeFileAddressSegment(segment) {
+      return encodeURIComponent(segment).replace(/%3A/gi, ':')
+    }
+
+    function buildSessionFileAddress(sessionId, filePath) {
+      const normalized = String(filePath ?? '').replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
+      return `dsh-resource://file/session/${encodeFileAddressSegment(sessionId)}/${normalized.split('/').map(encodeFileAddressSegment).join('/')}`
+    }
+
+    function FileGlyph({ kind, name, size = 15 }) {
+      if (FileTypeIcon) {
+        return kind === 'directory'
+          ? h(FileTypeIcon, { kind: 'folder', size })
+          : h(FileTypeIcon, { path: name || 'file', size })
+      }
+      return h(Icon, { name: kind === 'directory' ? 'folder' : 'file-text', size })
+    }
+
+    function ProjectFilesTitle({ useTabInfo }) {
+      const { tab } = useTabInfo()
+      return h('span', { className: 'dpt-files-title-chip' },
+        h(FileGlyph, { kind: 'directory', size: 15 }),
+        h('span', { className: 'dpt-ellipsis' }, tab.title))
+    }
+
+    function ProjectFilesTab({ sessionId, t, revisionStore, openResource, onManageProject, notify }) {
+      const projectRev = useSyncExternalStore(revisionStore.subscribe, revisionStore.getSnapshot)
+      const [scope, setScope] = useState(null)
+      const [scopeError, setScopeError] = useState('')
+      const [refreshTick, setRefreshTick] = useState(0)
+      const [expanded, setExpanded] = useState(() => new Set())
+      const [dirCache, setDirCache] = useState(() => new Map())
+      const [showHidden, setShowHidden] = useState(false)
+      const [searchOpen, setSearchOpen] = useState(false)
+      const [searchQuery, setSearchQuery] = useState('')
+      const [searchState, setSearchState] = useState({ loading: false, results: null, truncated: false, error: '' })
+      const searchInputRef = useRef(null)
+      const knownRootIdsRef = useRef(new Set())
+      const requestedKeysRef = useRef(new Set())
+      const listAbortRef = useRef(null)
+      const listEpochRef = useRef(0)
+
+      useEffect(() => {
+        knownRootIdsRef.current = new Set()
+        setScope(null)
+        setScopeError('')
+        setExpanded(new Set())
+        setSearchOpen(false)
+        setSearchQuery('')
+        setSearchState({ loading: false, results: null, truncated: false, error: '' })
+      }, [sessionId])
+
+      useEffect(() => {
+        const controller = new AbortController()
+        setScopeError('')
+        request('projects', { action: 'resolve', sessionId }, controller.signal).then(data => {
+          if (controller.signal.aborted) return
+          setScope(data)
+          const validRootIds = new Set(data.roots.map(r => r.id))
+          const prevKnown = knownRootIdsRef.current
+          knownRootIdsRef.current = validRootIds
+          setExpanded(previous => {
+            const next = new Set([...previous].filter(key => validRootIds.has(key.split('::')[0])))
+            if (data.roots.length > 0) {
+              if (data.roots.length <= 3) {
+                for (const root of data.roots) {
+                  if (!root.missing && !prevKnown.has(root.id)) next.add(`${root.id}::`)
+                }
+              }
+              if (next.size === 0 && !data.roots[0].missing) {
+                next.add(`${data.roots[0].id}::`)
+              }
+            }
+            return next
+          })
+        }).catch(err => {
+          if (!controller.signal.aborted) setScopeError(err.message)
+        })
+        return () => controller.abort()
+      }, [sessionId, projectRev, refreshTick])
+
+      useEffect(() => {
+        const controller = new AbortController()
+        listAbortRef.current?.abort()
+        listAbortRef.current = controller
+        listEpochRef.current += 1
+        requestedKeysRef.current.clear()
+        setDirCache(new Map())
+        return () => {
+          controller.abort()
+          if (listAbortRef.current === controller) listAbortRef.current = null
+        }
+      }, [scope, showHidden, sessionId])
+
+      useEffect(() => {
+        if (!scope?.roots?.length) return
+        const controller = listAbortRef.current
+        if (!controller || controller.signal.aborted) return
+        const epoch = listEpochRef.current
+        for (const key of expanded) {
+          if (requestedKeysRef.current.has(key)) continue
+          const sep = key.indexOf('::')
+          const rootId = key.slice(0, sep)
+          const relativePath = key.slice(sep + 2)
+          const root = scope.roots.find(item => item.id === rootId)
+          if (!root || root.missing) continue
+          requestedKeysRef.current.add(key)
+          setDirCache(prev => new Map(prev).set(key, { loading: true }))
+          request('projects', {
+            action: 'list-dir', sessionId, workspaceId: scope.workspaceId ?? undefined,
+            rootId, relativePath, showHidden,
+          }, controller.signal).then(data => {
+            if (listEpochRef.current === epoch && !controller.signal.aborted) {
+              setDirCache(prev => new Map(prev).set(key, { loading: false, entries: data.entries, truncated: data.truncated }))
+            }
+          }).catch(err => {
+            if (listEpochRef.current === epoch && !controller.signal.aborted) {
+              requestedKeysRef.current.delete(key)
+              setDirCache(prev => new Map(prev).set(key, { loading: false, error: err.message }))
+            }
+          })
+        }
+      }, [scope, expanded, showHidden, sessionId])
+
+      useEffect(() => {
+        if (searchOpen) searchInputRef.current?.focus()
+      }, [searchOpen])
+
+      const trimmedQuery = searchQuery.trim()
+      useEffect(() => {
+        if (!searchOpen || !trimmedQuery || !scope?.roots?.length) {
+          setSearchState({ loading: false, results: null, truncated: false, error: '' })
+          return
+        }
+        const controller = new AbortController()
+        setSearchState(prev => ({ ...prev, loading: true, error: '' }))
+        const timer = setTimeout(() => {
+          request('projects', {
+            action: 'search-files', sessionId, workspaceId: scope.workspaceId ?? undefined,
+            query: trimmedQuery, showHidden,
+          }, controller.signal).then(data => {
+            if (!controller.signal.aborted) {
+              setSearchState({ loading: false, results: data.results ?? [], truncated: Boolean(data.truncated), error: '' })
+            }
+          }).catch(err => {
+            if (!controller.signal.aborted) {
+              setSearchState({ loading: false, results: [], truncated: false, error: err.message })
+            }
+          })
+        }, 200)
+        return () => { clearTimeout(timer); controller.abort() }
+      }, [searchOpen, trimmedQuery, scope, sessionId, showHidden])
+
+      function toggleDir(rootId, relativePath) {
+        const key = `${rootId}::${relativePath}`
+        setExpanded(prev => {
+          const next = new Set(prev)
+          if (next.has(key)) next.delete(key)
+          else next.add(key)
+          return next
+        })
+      }
+
+      function revealDir(rootId, relativePath) {
+        setExpanded(prev => {
+          const next = new Set(prev)
+          next.add(`${rootId}::`)
+          const parts = String(relativePath ?? '').split('/').filter(Boolean)
+          let acc = ''
+          for (const part of parts) {
+            acc = acc ? `${acc}/${part}` : part
+            next.add(`${rootId}::${acc}`)
+          }
+          return next
+        })
+      }
+
+      function copyPath(targetPath) {
+        void Promise.resolve(writeClipboard(targetPath)).then(
+          () => notify?.(t('filesCopied'), true),
+          () => {},
+        )
+      }
+
+      function openFile(filePath) {
+        const address = buildSessionFileAddress(sessionId, filePath)
+        openResource?.(address)
+      }
+
+      function refreshAll() {
+        setDirCache(new Map())
+        setRefreshTick(n => n + 1)
+      }
+
+      function renderChildren(rootId, relativePath, depth) {
+        const key = `${rootId}::${relativePath}`
+        const cached = dirCache.get(key)
+        if (!cached || cached.loading) {
+          return h('div', { className: 'dpt-files-status', style: { paddingInlineStart: `${depth * 14 + 22}px` } }, t('loading'))
+        }
+        if (cached.error) {
+          return h('div', { className: 'dpt-files-status', style: { paddingInlineStart: `${depth * 14 + 22}px` } },
+            feedback(cached.error, true))
+        }
+        if (!cached.entries?.length) {
+          return h('div', { className: 'dpt-files-status', style: { paddingInlineStart: `${depth * 14 + 22}px` } }, t('filesEmpty'))
+        }
+        return h('ul', null, cached.entries.map(entry => {
+          const isDir = entry.kind === 'directory'
+          const childKey = `${rootId}::${entry.relativePath}`
+          const isOpen = isDir && expanded.has(childKey)
+          return h('li', { key: entry.path },
+            h('div', { className: 'dpt-files-item' },
+              h('button', {
+                type: 'button', className: 'dpt-files-row', title: entry.path,
+                style: { paddingInlineStart: `${depth * 14 + 8}px` },
+                onClick: () => isDir ? toggleDir(rootId, entry.relativePath) : openFile(entry.path),
+              },
+              isDir
+                ? h('span', { className: 'dpt-files-caret', 'data-open': isOpen || undefined }, h(IconChevronRightOutlineRegular, { size: 12 }))
+                : h('span', { className: 'dpt-files-caret', 'aria-hidden': true }),
+              h(FileGlyph, { kind: entry.kind, name: entry.name, size: 15 }),
+              h('span', { className: 'dpt-files-row-label', dir: 'auto' }, entry.name)),
+              iconButton(t('filesCopyPath'), 'copy', () => copyPath(entry.path), {
+                className: 'dpt-row-icon-btn dpt-files-row-copy', iconSize: 12,
+              })),
+            isOpen && renderChildren(rootId, entry.relativePath, depth + 1))
+        }), cached.truncated && h('li', { className: 'dpt-files-status', style: { paddingInlineStart: `${depth * 14 + 22}px` } }, t('filesTruncated')))
+      }
+
+      const roots = scope?.roots ?? []
+      return h('div', { className: 'dpt dpt-files-tab' },
+        h('style', null, css),
+        h('header', { className: 'dpt-files-head' },
+          h('div', { className: 'dpt-files-head-title' },
+            h('span', { className: 'dpt-ellipsis', title: scope?.name || t('filesTitle') }, scope?.name || t('filesTitle')),
+            roots.length > 1 && pill(`${roots.length}`)),
+          h('div', { className: 'dpt-files-head-actions' },
+            iconButton(t('filesToggleSearch'), 'search', () => {
+              setSearchOpen(open => !open)
+              if (searchOpen) setSearchQuery('')
+            }, { className: 'dpt-row-icon-btn', iconSize: 13, 'aria-pressed': searchOpen }),
+            iconButton(t('filesShowHidden'), 'eye', () => setShowHidden(prev => !prev), {
+              className: 'dpt-row-icon-btn', iconSize: 13, 'aria-pressed': showHidden,
+            }),
+            iconButton(t('filesRefresh'), 'refresh-cw', refreshAll, { className: 'dpt-row-icon-btn', iconSize: 13 }),
+            scope?.workspaceId && iconButton(t('manage'), 'folder-plus', () => onManageProject(scope.workspaceId), {
+              className: 'dpt-row-icon-btn', iconSize: 13,
+            }))),
+        searchOpen && h('div', { className: 'dpt-files-search-bar' },
+          h('input', {
+            ref: searchInputRef, type: 'search', value: searchQuery,
+            placeholder: t('filesSearch'), 'aria-label': t('filesSearch'),
+            onChange: e => setSearchQuery(e.target.value),
+            onKeyDown: e => { if (e.key === 'Escape') { e.preventDefault(); setSearchQuery(''); setSearchOpen(false) } },
+          })),
+        h('div', { className: 'dpt-files-body' },
+          scopeError && h('div', { className: 'dpt-files-status' }, feedback(scopeError, true)),
+          !scope && !scopeError && h('div', { className: 'dpt-files-status' }, t('loading')),
+          scope && roots.length === 0 && h('div', { className: 'dpt-files-status' }, t('filesNoRoots')),
+          searchOpen && trimmedQuery
+            ? h(React.Fragment, null,
+              searchState.loading && h('div', { className: 'dpt-files-status' }, t('filesSearching')),
+              searchState.error && h('div', { className: 'dpt-files-status' }, feedback(searchState.error, true)),
+              searchState.results && (searchState.results.length > 0
+                ? h('ul', { className: 'dpt-files-tree' }, searchState.results.map(item => h('li', { key: `${item.rootId}:${item.path}` },
+                  h('div', { className: 'dpt-files-item' },
+                    h('button', {
+                      type: 'button', className: 'dpt-files-row', title: item.path,
+                      onClick: () => item.kind === 'file'
+                        ? openFile(item.path)
+                        : (setSearchOpen(false), setSearchQuery(''), revealDir(item.rootId, item.relativePath)),
+                    },
+                    h(FileGlyph, { kind: item.kind, name: item.name, size: 15 }),
+                    h('span', { className: 'dpt-files-row-label', dir: 'auto' }, item.name),
+                    h('span', { className: 'dpt-files-row-sub', dir: 'ltr' },
+                      roots.length > 1 ? `${item.rootName}/${item.relativePath}` : item.relativePath)),
+                    iconButton(t('filesCopyPath'), 'copy', () => copyPath(item.path), {
+                      className: 'dpt-row-icon-btn dpt-files-row-copy', iconSize: 12,
+                    })))),
+                searchState.truncated && h('li', { className: 'dpt-files-status' }, t('filesTruncated')))
+                : !searchState.loading && h('div', { className: 'dpt-files-status' }, t('filesNoMatches'))))
+            : roots.length > 0 && h('ul', { className: 'dpt-files-tree' }, roots.map(root => {
+              const rootKey = `${root.id}::`
+              const isOpen = !root.missing && expanded.has(rootKey)
+              return h('li', { key: root.id, className: 'dpt-files-root' },
+                h('div', { className: 'dpt-files-item' },
+                  h('button', {
+                    type: 'button', className: 'dpt-files-row dpt-files-row-root', title: root.path,
+                    disabled: root.missing,
+                    onClick: () => toggleDir(root.id, ''),
+                  },
+                  h('span', { className: 'dpt-files-caret', 'data-open': isOpen || undefined }, h(IconChevronRightOutlineRegular, { size: 12 })),
+                  h(FileGlyph, { kind: 'directory', name: root.name, size: 15 }),
+                  h('span', { className: 'dpt-files-row-label', dir: 'auto' }, root.name),
+                  root.missing && h('span', { className: 'dpt-files-row-sub' }, t('filesMissing'))),
+                  iconButton(t('filesCopyPath'), 'copy', () => copyPath(root.path), {
+                    className: 'dpt-row-icon-btn dpt-files-row-copy', iconSize: 12,
+                  })),
+                isOpen && renderChildren(root.id, '', 1))
+            }))))
+    }
+
+    function OpenProjectDialog({ open, onCancel, openProject }) {
+      useEffect(() => {
+        if (!open) return
+        openProject()
+        onCancel()
+      }, [open, onCancel, openProject])
+      return null
+    }
+
+    function installProjectFolders(ctx) {
+      const access = ctx.get?.('remoteAccess')
+      const workspaceList = ctx.get?.('workspaces')?.list
+      if (!access || !workspaceList) return
+      ctx.effect(() => ctx.locale.register(PROJECT_LOCALE, projectLocales), 'PowerTools project translations')
+      const t = ctx.locale.bind(PROJECT_LOCALE)
+      const navigation = ctx.uiWorkspace
+      const menuId = `${PANEL}.project-folders`
+      const filesTabId = `${PANEL}.files`
+      const createTarget = Symbol('create project')
+      const lifetime = new AbortController()
+      let target = null
+      let installedPicker = null
+      let disposeUI = () => {}
+      let probe = null
+      let revisionCounter = 0
+      const revisionListeners = new Set()
+      const revisionStore = {
+        getSnapshot: () => revisionCounter,
+        subscribe(listener) {
+          revisionListeners.add(listener)
+          return () => revisionListeners.delete(listener)
+        },
+        bump() {
+          revisionCounter++
+          for (const listener of revisionListeners) listener()
+        },
+      }
+      const editorListeners = new Set()
+      const editor = {
+        getSnapshot: () => target,
+        subscribe(listener) {
+          editorListeners.add(listener)
+          return () => editorListeners.delete(listener)
+        },
+        set(next) {
+          if (target === next) return
+          target = next
+          for (const listener of editorListeners) listener()
+        },
+      }
+      const closeEditor = () => editor.set(null)
+      function showEditor(target) {
+        if (editor.getSnapshot() === target) return
+        // The narrow sidebar is itself a modal layer and traps Tab while open.
+        if (document.querySelector('[data-sidebar-drawer]:not([data-sidebar-collapsed])')) {
+          ctx.get?.('layout')?.toggleSidebar()
+        }
+        editor.set(target)
+      }
+      const openProject = () => showEditor(createTarget)
+      const notify = (text, success = false) => ctx.contextMenus.notify(text, success)
+
+      async function openCreated({ workspaceId }) {
+        const includesProject = () => workspaceList.getSnapshot().items.some(row => row.workspaceId === workspaceId)
+        if (!includesProject()) {
+          const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(5000)])
+          await new Promise(resolve => {
+            const end = () => { stop(); signal.removeEventListener('abort', end); resolve() }
+            const stop = workspaceList.subscribe(() => { if (includesProject()) end() })
+            signal.addEventListener('abort', end, { once: true })
+            if (includesProject() || signal.aborted) end()
+          })
+        }
+        if (lifetime.signal.aborted) return
+        if (!includesProject()) { notify(t('openFailed')); return }
+        try { await navigation.openWorkspace(workspaceId) } catch { /* The native Workspace service reports navigation failures. */ }
+      }
+
+      function enable() {
+        const disposers = []
+        disposers.push(access.whenAccess('workspace/create', () => ctx.slots.inject('sidebar.workspaces.directoryFlow', () =>
+          ctx.slots.register({ name: 'sidebar.workspaces.directoryFlow', priority: -1, inject: () => ({ openProject }) }, OpenProjectDialog))))
+        // Keep the draft in the window overlay across sidebar and drawer layout changes.
+        disposers.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: menuId, locale: PROJECT_LOCALE }, ({ t }) => {
+          const activeTarget = useSyncExternalStore(editor.subscribe, editor.getSnapshot)
+          if (activeTarget === createTarget) return h(ProjectDialog, {
+            t, close: closeEditor,
+            onSaved: project => { closeEditor(); revisionStore.bump(); void openCreated(project) },
+          })
+          return activeTarget && h(ManageProjectDialog, {
+            key: activeTarget, workspaceId: activeTarget, t, close: closeEditor,
+            onSaved: () => { closeEditor(); revisionStore.bump(); notify(t('saved'), true) },
+          })
+        })))
+        disposers.push(ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({ name: 'contextMenu.icon', key: menuId }, () => h(Icon, { name: 'folder-plus' }))))
+        disposers.push(ctx.contextMenus.register({
+          id: menuId, target: 'workspace', order: 150,
+          observe: ({ workspaceId }) => [ctx.locale, access.source('workspace', workspaceId, 'workspace/rename')],
+          resolve({ workspaceId }) {
+            if (!access.source('workspace', workspaceId, 'workspace/rename').getSnapshot()) return []
+            return [{ id: 'manage-folders', label: t('manage'), icon: { key: menuId }, run: () => {
+              if (access.source('workspace', workspaceId, 'workspace/rename').getSnapshot()) showEditor(workspaceId)
+            } }]
+          },
+        }))
+        const rightBarScope = ctx.inject(['sidebarRightTabs', 'sidebarRight'], child => {
+          child.effect(() => child.sidebarRightTabs.register({
+            id: filesTabId,
+            kind: 'files',
+            priority: 'extension',
+            title: () => t('filesTitle'),
+            guide: [{
+              id: 'workspace',
+              commandId: 'workspace.files',
+              order: 10,
+              title: () => t('filesGuideTitle'),
+              description: () => t('filesGuideDesc'),
+              icon: GuideArtworkFiles || (() => h(Icon, { name: 'folder', size: 20 })),
+            }],
+          }), 'PowerTools project files tab')
+          child.effect(() => child.slots.inject('sidebar.right.pane.tab', () => child.slots.register({
+            name: 'sidebar.right.pane.tab', key: filesTabId, locale: PROJECT_LOCALE,
+            inject: () => ({
+              revisionStore,
+              openResource: address => child.sidebarRight.openResource(address),
+              onManageProject: workspaceId => showEditor(workspaceId),
+              notify,
+            }),
+          }, ProjectFilesTab)), 'PowerTools project files body')
+          child.effect(() => child.slots.inject('sidebar.right.pane.tab.title', () => child.slots.register({
+            name: 'sidebar.right.pane.tab.title', key: filesTabId,
+          }, ProjectFilesTitle)), 'PowerTools project files title')
+        })
+        disposers.push(() => rightBarScope.dispose())
+        const wsSignature = () => workspaceList.getSnapshot().items
+          .map(row => `${row.workspaceId}:${row.title ?? ''}:${row.path ?? ''}`).join('\n')
+        let lastWsSig = wsSignature()
+        disposers.push(workspaceList.subscribe(() => {
+          const nextSig = wsSignature()
+          if (nextSig !== lastWsSig) {
+            lastWsSig = nextSig
+            revisionStore.bump()
+          }
+        }))
+        return () => { editor.set(null); for (const dispose of disposers.reverse()) dispose() }
+      }
+
+      function refresh() {
+        probe?.abort()
+        const controller = new AbortController()
+        probe = controller
+        void request('capabilities', {}, controller.signal).then(info => {
+          if (controller.signal.aborted) return
+          const enabled = Boolean(info.projects)
+          if (enabled === Boolean(installedPicker)) return
+          disposeUI()
+          installedPicker = null
+          disposeUI = enabled ? enable() : () => {}
+          installedPicker = enabled ? 'browse' : null
+        }).catch(error => {
+          if (!controller.signal.aborted && (error.status === 401 || error.status === 403)) {
+            disposeUI()
+            disposeUI = () => {}
+            installedPicker = null
+          }
+        })
+      }
+
+      ctx.effect(() => {
+        const off = ctx.on('connection/reset', refresh)
+        refresh()
+        return () => { off(); probe?.abort(); lifetime.abort(); disposeUI() }
+      }, 'PowerTools project folder workflows')
+    }
+
     function PowerToolsIcon({ size = 16 }) {
       return h(Icon, { name: 'layout-grid', size })
     }
@@ -6463,6 +7476,7 @@ window.__ModuleLoader__.load({
           inject: () => ({ navigation: ctx.uiWorkspace, teamViews }),
         }, ConversationTeam))
         installReadableTrajectory(ctx, t)
+        installProjectFolders(ctx)
         ctx.slots.inject('conversation.input.activity', () => ctx.slots.register({
           name: 'conversation.input.activity', id: PANEL, order: 15,
           inject: sessionId => ({ sessionId, teamViews }),

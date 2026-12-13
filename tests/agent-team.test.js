@@ -87,3 +87,21 @@ test('live and cold projection folds agree and preserve explicit zero while miss
   assert.deepEqual(live.members[0].tokens, cold.members[0].tokens); assert.deepEqual(live.members[0].turns, cold.members[0].turns); assert.equal(live.members[0].tokens, null); assert.equal(live.members[0].turns, 2)
   assert.deepEqual(fold([{ seq: 0, type: 'turn/start', data: { turn: 0 } }, { seq: 1, type: 'assistant/message', data: { usage: { totalTokens: 0 } } }], 0).view, { turns: 1, tokens: 0 })
 })
+
+test('live projection reads prefer sessionProjections.getProjections when available', async () => {
+  const liveSession = session('live-v3', null, { dshPowerToolsMemberUsage: { turns: 2, tokens: 42 } })
+  let usedGetProjections = false
+  const get = agentTeamOperations({
+    get: () => undefined,
+    sessions: { get: id => id === 'live-v3' ? liveSession : undefined },
+    agents: { get: () => undefined },
+    sessionProjections: {
+      getProjections(s) { usedGetProjections = true; return { values: s.values } },
+    },
+    sessionQuery: { observeSession() { throw new Error('should not observe live session') } },
+  })
+  const view = await get({ sessionId: 'live-v3' })
+  assert.equal(usedGetProjections, true)
+  assert.equal(view.members[0].tokens, 42)
+  assert.equal(view.members[0].turns, 2)
+})

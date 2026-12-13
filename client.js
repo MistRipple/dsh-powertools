@@ -7477,10 +7477,20 @@ window.__ModuleLoader__.load({
         }, ConversationTeam))
         installReadableTrajectory(ctx, t)
         installProjectFolders(ctx)
-        ctx.slots.inject('conversation.input.activity', () => ctx.slots.register({
-          name: 'conversation.input.activity', id: PANEL, order: 15,
-          inject: sessionId => ({ sessionId, teamViews }),
-        }, EnhanceSlot))
+        const registerEnhanceSlot = () => {
+          const activitySpec = ctx.slots.spec?.('conversation.input.activity') ?? ctx.slots.specOf?.('conversation.input.activity')
+          if (activitySpec?.kind === 'single') {
+            return ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+              name: 'conversation.input.right', id: PANEL, order: 15,
+              inject: sessionId => ({ sessionId, teamViews }),
+            }, EnhanceSlot))
+          }
+          return ctx.slots.register({
+            name: 'conversation.input.activity', id: PANEL, order: 15,
+            inject: sessionId => ({ sessionId, teamViews }),
+          }, EnhanceSlot)
+        }
+        ctx.slots.inject('conversation.input.activity', registerEnhanceSlot)
       },
     }
   },

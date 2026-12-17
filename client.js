@@ -25,6 +25,10 @@ window.__ModuleLoader__.load({
         dropTitle: '松开以添加工作区', dropHint: '拖入一个文件夹直接创建；拖入多个文件夹会预填到创建项目面板。',
         dropFoldersOnly: '仅支持将文件夹拖入左侧栏作为工作区。', dropUnsupported: '当前环境无法读取拖入文件夹的本地路径，请改用「添加工作区」。',
         dropFailed: '创建项目失败。',
+        dropFolderTitle: '松开以添加文件夹', dropFolderHint: '支持一次拖入多个文件夹',
+        dropFolderTip: '也可以把文件夹直接拖到此处。',
+        dropFolderOnly: '仅支持将文件夹拖入工程目录列表。',
+        dropFolderUnsupported: '当前环境无法读取拖入文件夹的本地路径，请改用「添加文件夹」。',
         filesTitle: '文件', filesGuideTitle: '浏览文件', filesGuideDesc: '查看和搜索当前项目下全部工程目录的文件',
         filesSearch: '搜索文件名或路径…', filesToggleSearch: '搜索文件', filesRefresh: '刷新文件树',
         filesShowHidden: '显示隐藏文件', filesEmpty: '当前目录为空', filesNoRoots: '当前会话没有关联的工程目录。',
@@ -48,6 +52,10 @@ window.__ModuleLoader__.load({
         dropTitle: 'Drop to add a workspace', dropHint: 'One folder is added directly; multiple folders open in Create project.',
         dropFoldersOnly: 'Only folders can be dropped in the sidebar to create a workspace.', dropUnsupported: 'Folder paths are unavailable in this environment. Use Add workspace instead.',
         dropFailed: 'Could not create the project.',
+        dropFolderTitle: 'Drop to add folders', dropFolderHint: 'You can drop multiple folders at once',
+        dropFolderTip: 'You can also drag folders here.',
+        dropFolderOnly: 'Only folders can be dropped into the project folder list.',
+        dropFolderUnsupported: 'Folder paths are unavailable in this environment. Use Add folder instead.',
         filesTitle: 'Files', filesGuideTitle: 'Browse files', filesGuideDesc: 'Explore and search across all folders in this project',
         filesSearch: 'Search files by name or path…', filesToggleSearch: 'Search files', filesRefresh: 'Refresh file tree',
         filesShowHidden: 'Show hidden files', filesEmpty: 'Folder is empty', filesNoRoots: 'No project folders are linked to this session.',
@@ -944,11 +952,30 @@ window.__ModuleLoader__.load({
 .dpt-project-sources { display: grid; gap: 8px; min-width: 0; }
 .dpt-project-sources h3 { color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; margin: 0; }
 .dpt-project-folders {
-  display: grid; gap: 8px; border: 1px solid var(--dpt-line); border-radius: var(--dsw-radius-md, 10px);
+  position: relative; display: grid; gap: 8px; border: 1px solid var(--dpt-line); border-radius: var(--dsw-radius-md, 10px);
   background: var(--dpt-entry); padding: 8px; min-width: 0;
 }
 .dpt-project-folders[data-empty] { min-height: 100px; place-content: center; }
 .dpt-project-folders > span { justify-self: start; }
+.dpt-project-dropzone {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; min-width: 0; padding: 12px; border-radius: inherit;
+  text-align: center; pointer-events: none; color: var(--dsw-alias-label-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dpt-entry) 88%);
+  box-shadow: inset 0 0 0 1.5px dashed var(--dsw-alias-brand-primary);
+  animation: dpt-project-drop-in .12s ease-out;
+}
+.dpt-project-dropzone > svg { flex: none; color: var(--dsw-alias-brand-primary); }
+.dpt-project-dropzone strong { max-width: 100%; font-size: 13px; font-weight: 600; line-height: 18px; overflow-wrap: anywhere; }
+.dpt-project-dropzone span { max-width: 100%; font-size: 11.5px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
+.dpt-project-dropzone[data-kind='unsupported'] {
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 8%, var(--dpt-entry) 88%);
+  box-shadow: inset 0 0 0 1.5px dashed var(--dsw-alias-label-tertiary);
+}
+.dpt-project-dropzone[data-kind='unsupported'] > svg { color: var(--dsw-alias-label-tertiary); }
+.dpt-project-dropzone[data-kind='unsupported'] strong { font-weight: 500; }
+@keyframes dpt-project-drop-in { from { opacity: .5; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dpt-project-dropzone { animation: none; } }
 .dpt-project-rows { list-style: none; padding: 0; margin: 0; max-height: min(230px, 33dvh); overflow: auto; }
 .dpt-project-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; }
 .dpt-project-row + .dpt-project-row { border-top: 1px solid var(--dpt-line); }
@@ -1578,9 +1605,10 @@ window.__ModuleLoader__.load({
       return bind
     }
 
-    function Modal({ title, close, closeLabel = '关闭', busy = false, review = false, className = '', iconOnlyClose = false, trapTab = false, children }) {
+    function Modal({ title, close, closeLabel = '关闭', busy = false, review = false, className = '', iconOnlyClose = false, trapTab = false, dialogRef, children }) {
       const dialog = useRef(null)
       const heading = React.useId()
+      React.useImperativeHandle(dialogRef, () => dialog.current, [])
       useLayoutEffect(() => {
         const node = dialog.current
         node.showModal()
@@ -1618,6 +1646,54 @@ window.__ModuleLoader__.load({
       if (sep === 0) return '/'
       if (sep === 2 && /^[A-Za-z]:/.test(trimmed)) return `${trimmed.slice(0, 3)}`
       return trimmed.slice(0, sep)
+    }
+
+    const hostPathFor = () => {
+      const bridge = typeof window === 'undefined' ? undefined : window.__DSH_HOST_PATHS__
+      return bridge && typeof bridge.pathFor === 'function' ? file => bridge.pathFor(file) : null
+    }
+
+    function setDropEffect(event, effect) {
+      try { event.dataTransfer.dropEffect = effect } catch { /* Read-only in some synthetic events. */ }
+    }
+
+    let lastHandledFileDropAt = 0
+    const markHandledFileDrop = () => { lastHandledFileDropAt = Date.now() }
+
+    function isFileDrag(dataTransfer) {
+      if (!dataTransfer) return false
+      let types = []
+      try { types = Array.from(dataTransfer.types ?? []) } catch { return false }
+      if (types.some(type => type.startsWith('application/x-dsh'))) return false
+      return types.includes('Files')
+    }
+
+    function droppedDirectoryPaths(dataTransfer) {
+      const files = dataTransfer?.files ? Array.from(dataTransfer.files) : []
+      const items = dataTransfer?.items ? Array.from(dataTransfer.items) : []
+      const pathFor = hostPathFor()
+      const seen = new Set()
+      const directories = []
+      if (items.length) {
+        let fileIndex = 0
+        for (const item of items) {
+          if (item.kind !== 'file') continue
+          const file = files[fileIndex++]
+          if (!file) continue
+          let directory = false
+          try {
+            directory = typeof item.webkitGetAsEntry === 'function' && item.webkitGetAsEntry()?.isDirectory === true
+          } catch { directory = false }
+          if (!directory || !pathFor) continue
+          let path = ''
+          try { path = pathFor(file) } catch { path = '' }
+          if (typeof path === 'string' && path && !seen.has(path)) {
+            seen.add(path)
+            directories.push(path)
+          }
+        }
+      }
+      return { directories, sawFile: files.length > 0 }
     }
 
     function ProjectFolderBrowser({ startPath, existingPaths = [], t, back, onPick }) {
@@ -1786,6 +1862,8 @@ window.__ModuleLoader__.load({
       const [writable, setWritable] = useState(initial ? Boolean(initial.writable) : draft?.writable ?? true)
       const [activity, setActivity] = useState('')
       const [error, setError] = useState('')
+      const [dropKind, setDropKind] = useState(null)
+      const dialogRef = useRef(null)
       const nextBrowsePath = useRef(undefined)
       const addButton = useRef(null)
       const restoreAddFocus = useRef(false)
@@ -1815,6 +1893,101 @@ window.__ModuleLoader__.load({
         setPaths([...paths, ...additions])
         setError('')
       }
+
+      useEffect(() => {
+        const node = dialogRef.current
+        if (!node) return
+        let kind = null
+        let clearTimer = null
+        const cancelClear = () => {
+          if (clearTimer === null) return
+          clearTimeout(clearTimer)
+          clearTimer = null
+        }
+        const applyKind = next => {
+          if (kind === next) return
+          kind = next
+          setDropKind(next)
+        }
+        const clearDrop = () => { cancelClear(); applyKind(null) }
+        const scheduleClear = (delay = 120) => {
+          cancelClear()
+          clearTimer = setTimeout(() => { clearTimer = null; applyKind(null) }, delay)
+        }
+        const overDialog = event => {
+          const rect = node.getBoundingClientRect()
+          return event.clientX >= rect.left && event.clientX <= rect.right
+            && event.clientY >= rect.top && event.clientY <= rect.bottom
+        }
+        const canAccept = () => !browsing && !busy
+        const takeDragEvent = event => {
+          event.preventDefault()
+          event.stopPropagation()
+          event.stopImmediatePropagation?.()
+        }
+        const onDialogDragOver = event => {
+          if (!isFileDrag(event.dataTransfer)) return
+          // Keep file drags away from the host's attachment listener while this modal is open.
+          takeDragEvent(event)
+          if (!overDialog(event) || !canAccept()) {
+            setDropEffect(event, 'none')
+            clearDrop()
+            return
+          }
+          setDropEffect(event, 'copy')
+          applyKind(hostPathFor() ? 'ready' : 'unsupported')
+          scheduleClear(1200)
+        }
+        const onDialogDragLeave = event => {
+          if (!kind || !isFileDrag(event.dataTransfer)) return
+          if (!overDialog(event) || (event.clientX === 0 && event.clientY === 0)) clearDrop()
+          else scheduleClear(120)
+        }
+        const onDialogDrop = event => {
+          if (!isFileDrag(event.dataTransfer)) return
+          const accepted = overDialog(event) && canAccept()
+          // Windows/Chromium otherwise defaults an external drop to MOVE when dropEffect is unset here.
+          setDropEffect(event, accepted ? 'copy' : 'none')
+          takeDragEvent(event)
+          markHandledFileDrop()
+          clearDrop()
+          if (!accepted) return
+          if (!hostPathFor()) { setError(t('dropFolderUnsupported')); return }
+          const { directories, sawFile } = droppedDirectoryPaths(event.dataTransfer)
+          if (!directories.length) {
+            if (sawFile) setError(t('dropFolderOnly'))
+            return
+          }
+          addPaths(directories)
+        }
+        const onDialogKeyDown = event => {
+          if (event.key !== 'Escape' || !kind) return
+          takeDragEvent(event)
+          clearDrop()
+        }
+        const clearIfNeeded = () => { if (kind) clearDrop() }
+        window.addEventListener('dragenter', onDialogDragOver, true)
+        window.addEventListener('dragover', onDialogDragOver, true)
+        window.addEventListener('dragleave', onDialogDragLeave, true)
+        window.addEventListener('drop', onDialogDrop, true)
+        window.addEventListener('dragend', clearIfNeeded, true)
+        window.addEventListener('keydown', onDialogKeyDown, true)
+        window.addEventListener('mouseup', clearIfNeeded, true)
+        window.addEventListener('blur', clearIfNeeded)
+        document.addEventListener('visibilitychange', clearIfNeeded)
+        return () => {
+          cancelClear()
+          window.removeEventListener('dragenter', onDialogDragOver, true)
+          window.removeEventListener('dragover', onDialogDragOver, true)
+          window.removeEventListener('dragleave', onDialogDragLeave, true)
+          window.removeEventListener('drop', onDialogDrop, true)
+          window.removeEventListener('dragend', clearIfNeeded, true)
+          window.removeEventListener('keydown', onDialogKeyDown, true)
+          window.removeEventListener('mouseup', clearIfNeeded, true)
+          window.removeEventListener('blur', clearIfNeeded)
+          document.removeEventListener('visibilitychange', clearIfNeeded)
+        }
+      }, [browsing, busy, paths, t])
 
       function remove(path) {
         const next = paths.filter(item => item !== path)
@@ -1862,7 +2035,7 @@ window.__ModuleLoader__.load({
           : t('namePlaceholderEmpty')
 
       return h(Modal, { title: t(browsing ? 'browse' : initial ? 'manage' : 'create'), closeLabel: t(browsing ? 'closePicker' : 'close'),
-        close: browsing ? closeBrowser : close, busy, className: 'dpt-project-dialog', iconOnlyClose: true, trapTab: true,
+        close: browsing ? closeBrowser : close, busy, className: 'dpt-project-dialog', iconOnlyClose: true, trapTab: true, dialogRef,
       }, browsing ? h(ProjectFolderBrowser, {
         startPath: nextBrowsePath.current ?? projectParentFolder(paths.at(-1)),
         existingPaths: paths, t, back: closeBrowser,
@@ -1879,7 +2052,7 @@ window.__ModuleLoader__.load({
                 onChange: event => { setName(event.target.value); setError('') } })),
             needsExplicitName && muted(t('multiNameRequired'), { className: 'dpt-muted dpt-project-help' })),
           h('section', { className: 'dpt-project-sources', 'aria-label': t('folders') }, h('h3', null, t('folders')),
-            h('div', { className: 'dpt-project-folders', 'data-empty': !paths.length || undefined },
+            h('div', { className: 'dpt-project-folders', 'data-empty': !paths.length || undefined, 'data-drop': dropKind || undefined },
               paths.length > 0 && h('ul', { className: 'dpt-project-rows' }, paths.map(path => {
                 const folder = projectFolderName(path)
                 const label = paths.some(other => other !== path && projectFolderName(other) === folder) ? path : folder
@@ -1891,7 +2064,12 @@ window.__ModuleLoader__.load({
                     ? h('span', { className: 'dpt-project-primary' }, t('nativeRoot'))
                     : iconButton(t('remove', { name: label }), 'x', () => remove(path), { type: 'button' }))
               })),
-              h('span', { ref: addButton, tabIndex: -1 }, button(t('add'), addFolder, { type: 'button', icon: 'folder-plus' })))),
+              h('span', { ref: addButton, tabIndex: -1 }, button(t('add'), addFolder, { type: 'button', icon: 'folder-plus' })),
+              dropKind && h('div', { className: 'dpt-project-dropzone', 'data-kind': dropKind, role: 'status', 'aria-live': 'polite' },
+                h(Icon, { name: 'folder-plus', size: 20 }),
+                h('strong', null, t(dropKind === 'unsupported' ? 'dropFolderUnsupported' : 'dropFolderTitle')),
+                dropKind === 'ready' && h('span', null, t('dropFolderHint')))),
+            hostPathFor() && muted(t('dropFolderTip'), { className: 'dpt-muted dpt-project-help' })),
           paths.length > 0 && (!legacyNative || paths.length > 1) && h('div', null, h('label', { className: 'dpt-project-write' }, h('input', {
             type: 'checkbox', checked: writable, onChange: event => setWritable(event.target.checked),
           }), t('writable')), initial && muted(t('accessNote'), { className: 'dpt-muted dpt-project-help' }))),
@@ -7368,11 +7546,6 @@ window.__ModuleLoader__.load({
       const openProject = () => showEditor(createDraft([]))
       const notify = (text, success = false) => ctx.contextMenus.notify(text, success)
 
-      function hostPathFor() {
-        const bridge = typeof window === 'undefined' ? undefined : window.__DSH_HOST_PATHS__
-        return bridge && typeof bridge.pathFor === 'function' ? file => bridge.pathFor(file) : null
-      }
-
       function sidebarColumn() {
         const toggle = document.querySelector('[data-sidebar-toggle]')
         if (!toggle) return null
@@ -7405,42 +7578,6 @@ window.__ModuleLoader__.load({
           if (!column.contains(modal)) return true
         }
         return false
-      }
-
-      function isFileDrag(dataTransfer) {
-        if (!dataTransfer) return false
-        let types = []
-        try { types = Array.from(dataTransfer.types ?? []) } catch { return false }
-        if (types.some(type => type.startsWith('application/x-dsh'))) return false
-        return types.includes('Files')
-      }
-
-      function droppedDirectoryPaths(dataTransfer) {
-        const files = dataTransfer?.files ? Array.from(dataTransfer.files) : []
-        const items = dataTransfer?.items ? Array.from(dataTransfer.items) : []
-        const pathFor = hostPathFor()
-        const seen = new Set()
-        const directories = []
-        if (items.length) {
-          let fileIndex = 0
-          for (const item of items) {
-            if (item.kind !== 'file') continue
-            const file = files[fileIndex++]
-            if (!file) continue
-            let directory = false
-            try {
-              directory = typeof item.webkitGetAsEntry === 'function' && item.webkitGetAsEntry()?.isDirectory === true
-            } catch { directory = false }
-            if (!directory || !pathFor) continue
-            let path = ''
-            try { path = pathFor(file) } catch { path = '' }
-            if (typeof path === 'string' && path && !seen.has(path)) {
-              seen.add(path)
-              directories.push(path)
-            }
-          }
-        }
-        return { directories, sawFile: files.length > 0 }
       }
 
       async function openCreated({ workspaceId }) {
@@ -7516,7 +7653,7 @@ window.__ModuleLoader__.load({
           event.preventDefault()
           event.stopPropagation()
           event.stopImmediatePropagation?.()
-          try { event.dataTransfer.dropEffect = 'copy' } catch { /* Read-only in some synthetic events. */ }
+          setDropEffect(event, 'copy')
           dropStore.set({
             left: target.rect.left, top: target.rect.top, width: target.rect.width, height: target.rect.height,
             kind: hostPathFor() ? 'ready' : 'unsupported',
@@ -7538,9 +7675,12 @@ window.__ModuleLoader__.load({
             clearDrop()
             return
           }
+          // Windows/Chromium otherwise defaults an external drop to MOVE when dropEffect is unset here.
+          setDropEffect(event, hostPathFor() ? 'copy' : 'none')
           event.preventDefault()
           event.stopPropagation()
           event.stopImmediatePropagation?.()
+          markHandledFileDrop()
           clearDrop()
           if (!hostPathFor()) { notify(t('dropUnsupported')); return }
           const { directories, sawFile } = droppedDirectoryPaths(event.dataTransfer)
@@ -7554,6 +7694,13 @@ window.__ModuleLoader__.load({
         const onSidebarKeyDown = event => {
           if (event.key === 'Escape' && dropState) clearDrop()
         }
+        const onPasteAfterDrop = event => {
+          if (Date.now() - lastHandledFileDropAt > 300) return
+          // Windows can deliver a stray paste to the focused editor right after an accepted file drop.
+          event.preventDefault()
+          event.stopPropagation()
+          event.stopImmediatePropagation?.()
+        }
         window.addEventListener('dragenter', onSidebarDragOver, true)
         window.addEventListener('dragover', onSidebarDragOver, true)
         window.addEventListener('dragleave', onSidebarDragLeave, true)
@@ -7561,6 +7708,7 @@ window.__ModuleLoader__.load({
         window.addEventListener('dragend', clearDrop, true)
         window.addEventListener('keydown', onSidebarKeyDown, true)
         window.addEventListener('mouseup', clearDrop, true)
+        window.addEventListener('paste', onPasteAfterDrop, true)
         window.addEventListener('blur', clearDrop)
         document.addEventListener('visibilitychange', clearDrop)
         disposers.push(() => {
@@ -7572,6 +7720,7 @@ window.__ModuleLoader__.load({
           window.removeEventListener('dragend', clearDrop, true)
           window.removeEventListener('keydown', onSidebarKeyDown, true)
           window.removeEventListener('mouseup', clearDrop, true)
+          window.removeEventListener('paste', onPasteAfterDrop, true)
           window.removeEventListener('blur', clearDrop)
           document.removeEventListener('visibilitychange', clearDrop)
           dropBusy = false

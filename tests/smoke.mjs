@@ -1408,7 +1408,11 @@ smoke: try {
       const dropSingle = path.join(cwd, 'Dropped single')
       const dropMultiA = path.join(cwd, 'Dropped multi A')
       const dropMultiB = path.join(cwd, 'Dropped multi B')
-      await Promise.all([dropSingle, dropMultiA, dropMultiB].map(directory => mkdir(directory)))
+      const dialogDropA = path.join(cwd, 'Dialog drop A')
+      const dialogDropB = path.join(cwd, 'Dialog drop B')
+      const dialogFile = path.join(cwd, 'Dialog drop.txt')
+      await Promise.all([dropSingle, dropMultiA, dropMultiB, dialogDropA, dialogDropB].map(directory => mkdir(directory)))
+      await writeFile(dialogFile, 'not a folder\n')
       const dropPoint = await page.evaluate(() => {
         const toggle = document.querySelector('[data-sidebar-toggle]')
         let column = null
@@ -1421,14 +1425,14 @@ smoke: try {
       })
       assert.ok(dropPoint?.width > 100, `sidebar column available for drop: ${JSON.stringify(dropPoint)}`)
       const dragClient = await page.context().newCDPSession(page)
-      async function dragStart(files) {
+      async function dragStart(files, point = dropPoint) {
         const data = { items: [], files, dragOperationsMask: 1 }
-        await dragClient.send('Input.dispatchDragEvent', { type: 'dragEnter', x: dropPoint.x, y: dropPoint.y, data })
-        await dragClient.send('Input.dispatchDragEvent', { type: 'dragOver', x: dropPoint.x, y: dropPoint.y, data })
+        await dragClient.send('Input.dispatchDragEvent', { type: 'dragEnter', x: point.x, y: point.y, data })
+        await dragClient.send('Input.dispatchDragEvent', { type: 'dragOver', x: point.x, y: point.y, data })
         return data
       }
-      async function dragDrop(data) {
-        await dragClient.send('Input.dispatchDragEvent', { type: 'drop', x: dropPoint.x, y: dropPoint.y, data })
+      async function dragDrop(data, point = dropPoint) {
+        await dragClient.send('Input.dispatchDragEvent', { type: 'drop', x: point.x, y: point.y, data })
       }
       const cancelData = await dragStart([dropSingle])
       await page.locator('.dpt-sidebar-drop').waitFor()
@@ -1464,8 +1468,54 @@ smoke: try {
       await droppedMultiRow.waitFor()
       const multiWorkspaceId = (await droppedMultiRow.getAttribute('data-row-key')).replace(/^workspace:/, '')
       assert.deepEqual((await api('projects', { action: 'read', workspaceId: multiWorkspaceId })).value.paths, [dropMultiA, dropMultiB])
+
+      await addWorkspace.click()
+      const dragDialog = page.getByRole('dialog', { name: '创建项目', exact: true })
+      await dragDialog.waitFor()
+      const dialogPoint = await dragDialog.evaluate(node => {
+        const rect = node.getBoundingClientRect()
+        return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) }
+      })
+      const dialogDropzone = dragDialog.locator('.dpt-project-dropzone')
+      const dragDialogRows = dragDialog.getByRole('region', { name: '工程目录' }).getByRole('listitem').locator('[dir="ltr"]')
+      const dialogCancelData = await dragStart([dialogDropA], dialogPoint)
+      await dialogDropzone.waitFor()
+      assert.match(await dialogDropzone.textContent(), /松开以添加文件夹/)
+      await dragClient.send('Input.dispatchDragEvent', { type: 'dragCancel', x: dialogPoint.x, y: dialogPoint.y, data: dialogCancelData })
+      await dialogDropzone.waitFor({ state: 'hidden', timeout: 5000 })
+      assert.equal(await dragDialogRows.count(), 0)
+
+      const fileData = await dragStart([dialogFile], dialogPoint)
+      await dragDialog.locator('.dpt-project-dropzone').waitFor()
+      await dragDrop(fileData, dialogPoint)
+      await dialogDropzone.waitFor({ state: 'hidden' })
+      await dragDialog.getByRole('alert').filter({ hasText: '仅支持将文件夹拖入工程目录列表。' }).waitFor()
+      assert.equal(await dragDialogRows.count(), 0)
+
+      const dialogData = await dragStart([dialogDropA, dialogDropB], dialogPoint)
+      await dragDialog.locator('.dpt-project-dropzone').waitFor()
+      await dragDrop(dialogData, dialogPoint)
+      await dialogDropzone.waitFor({ state: 'hidden' })
+      assert.deepEqual(await dragDialogRows.allTextContents(), [dialogDropA, dialogDropB])
+
+      const duplicateData = await dragStart([dialogDropA], dialogPoint)
+      await dragDialog.locator('.dpt-project-dropzone').waitFor()
+      await dragDrop(duplicateData, dialogPoint)
+      await dialogDropzone.waitFor({ state: 'hidden' })
+      await dragDialog.getByRole('alert').filter({ hasText: '此文件夹已经添加。' }).waitFor()
+      assert.deepEqual(await dragDialogRows.allTextContents(), [dialogDropA, dialogDropB])
+      assert.equal(await dragDialog.getByRole('textbox', { name: '项目名称', exact: true }).inputValue(), '')
+
+      await dragDialog.getByRole('textbox', { name: '项目名称', exact: true }).fill('Dialog dropped project')
+      await button('创建项目', dragDialog).click()
+      await dragDialog.waitFor({ state: 'hidden' })
+      const dialogWorkspaceRow = page.locator('[data-row-key^="workspace:"]').filter({ hasText: 'Dialog dropped project' }).first()
+      await dialogWorkspaceRow.waitFor()
+      const dialogWorkspaceId = (await dialogWorkspaceRow.getAttribute('data-row-key')).replace(/^workspace:/, '')
+      assert.deepEqual((await api('projects', { action: 'read', workspaceId: dialogWorkspaceId })).value.paths, [dialogDropA, dialogDropB])
       await dragClient.detach()
       console.log('PASS sidebar folder drop creates one workspace directly or prefills the multi-folder project dialog')
+      console.log('PASS project dialog folder drop appends folders, rejects files/duplicates and clears cancelled drags')
     }
     assert.deepEqual(pageErrors, [])
     console.log(`PASS ${expectedVersion} project picker selection, typed paths, saved sources and narrow instruction removal`)

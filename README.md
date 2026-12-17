@@ -35,6 +35,7 @@ dsh plugin --profile desktop add "link:$PWD"
 
 点 DSH 侧栏的「添加工作区」，在「创建项目」中点「添加文件夹」。可以点文件夹名进入下一级，也可以输入完整路径直达。用行首复选框选择子目录，或点「勾选当前目录」选择正在浏览的目录。跨目录浏览会保留勾选，最后点「添加已选」一次加入项目。新建项目中的工程目录地位平等。
 
+- Desktop 版可直接从系统文件管理器将文件夹拖到左侧栏：拖入一个文件夹直接创建并打开同名工作区；一次拖入多个文件夹会打开「创建项目」并预填全部文件夹，填写项目名称后一次创建多目录工作区。普通文件不会作为项目添加。
 - 仅添加一个工程目录且未填项目名称时，自动使用该工程目录名作为项目名；添加多个工程目录时，须填写项目名称。
 - 每个新建项目在 Profile 目录下维护独立的容器目录，并以软链接（Windows 为 Junction）挂载所选工程目录，支持同一工程目录加入多个项目。
 - 右键点击侧栏项目选择「管理工程目录」，或在右侧「文件」面板顶栏点管理按钮，即可调整工程目录。移除工程目录时，插件仅清理自己管理的对应链接。移除整个工作区时保留容器目录及其内容，历史会话可继续使用原工作目录。
@@ -97,7 +98,7 @@ dsh plugin --profile desktop add "link:$PWD"
 
 2026-11-24 核对的两条官方渠道是 **Alpha `0.2.3-alpha.2`** 和 **Stable `0.2.2-rc.5`**。Stable 更新源、官网默认安装包和 npm `latest` 都指向 `0.2.2-rc.5`，其 GitHub Release 及 SemVer 仍为 RC。上游当时没有发现已发布的无预发布后缀版本。参见 [Alpha Release](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.2)、[RC Release](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5)、[macOS Stable 更新源](https://download.deepseek.com/dsh-desk/feeds/mac-arm64/stable-mac.yml)、[Windows Stable 更新源](https://download.deepseek.com/dsh-desk/feeds/win-x64/stable.yml)。
 
-`engines.dsh` 精确接受这两个版本。两条目标的 DSH 使用 SemVer `includePrerelease: true`，项目测试另外检查了默认语义，且验证相邻未验证版本被拒绝。未来版本需要重新核对接口后再扩大范围。参见 [Alpha 兼容检查](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.2/packages/boot/app-boot/src/plugin-compatibility.ts) 和 [RC 兼容检查](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/boot/app-boot/src/plugin-compatibility.ts)。
+`engines.dsh` 以 `^0.3.0-rc.1` 覆盖整个 0.3.x 系列（包含后续 rc、正式版与补丁版本），并精确保留已验证的 `0.2.3-alpha.2` 与 `0.2.2-rc.5`；`0.4.0` 等下一个 minor 版本仍需重新核对接口后再扩大范围。DSH 使用 SemVer `includePrerelease: true`，项目测试另外检查了默认语义。参见 [Alpha 兼容检查](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.3-alpha.2/packages/boot/app-boot/src/plugin-compatibility.ts) 和 [RC 兼容检查](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/boot/app-boot/src/plugin-compatibility.ts)。
 
 | 功能 | 两条发行线共用接口 |
 | --- | --- |

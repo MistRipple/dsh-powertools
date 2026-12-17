@@ -22,6 +22,9 @@ window.__ModuleLoader__.load({
         emptyFolder: '此处没有可显示的子文件夹。', truncated: '仅显示部分目录。可以输入完整路径前往。',
         loading: '正在读取目录…', choosing: '正在打开文件夹选择器…', reading: '正在读取项目…', saving: '正在保存…', saved: '工程目录已保存。',
         cancel: '取消', close: '关闭', save: '保存', retry: '重试', openFailed: '项目已创建，请从侧栏打开。',
+        dropTitle: '松开以添加工作区', dropHint: '拖入一个文件夹直接创建；拖入多个文件夹会预填到创建项目面板。',
+        dropFoldersOnly: '仅支持将文件夹拖入左侧栏作为工作区。', dropUnsupported: '当前环境无法读取拖入文件夹的本地路径，请改用「添加工作区」。',
+        dropFailed: '创建项目失败。',
         filesTitle: '文件', filesGuideTitle: '浏览文件', filesGuideDesc: '查看和搜索当前项目下全部工程目录的文件',
         filesSearch: '搜索文件名或路径…', filesToggleSearch: '搜索文件', filesRefresh: '刷新文件树',
         filesShowHidden: '显示隐藏文件', filesEmpty: '当前目录为空', filesNoRoots: '当前会话没有关联的工程目录。',
@@ -42,6 +45,9 @@ window.__ModuleLoader__.load({
         emptyFolder: 'There are no visible subfolders here.', truncated: 'Only some folders are listed. Enter a full path to go there directly.',
         loading: 'Loading folders…', choosing: 'Opening folder picker…', reading: 'Loading project…', saving: 'Saving…', saved: 'Project folders saved.',
         cancel: 'Cancel', close: 'Close', save: 'Save', retry: 'Retry', openFailed: 'The project was created. Open it from the sidebar.',
+        dropTitle: 'Drop to add a workspace', dropHint: 'One folder is added directly; multiple folders open in Create project.',
+        dropFoldersOnly: 'Only folders can be dropped in the sidebar to create a workspace.', dropUnsupported: 'Folder paths are unavailable in this environment. Use Add workspace instead.',
+        dropFailed: 'Could not create the project.',
         filesTitle: 'Files', filesGuideTitle: 'Browse files', filesGuideDesc: 'Explore and search across all folders in this project',
         filesSearch: 'Search files by name or path…', filesToggleSearch: 'Search files', filesRefresh: 'Refresh file tree',
         filesShowHidden: 'Show hidden files', filesEmpty: 'Folder is empty', filesNoRoots: 'No project folders are linked to this session.',
@@ -1218,6 +1224,35 @@ window.__ModuleLoader__.load({
 @container (max-width: 660px) { .dpt-context-grid { gap: 10px; } .dpt-context-pair { grid-template-columns: minmax(0, 1fr); gap: 10px; } .dpt-context-card { padding: 14px 16px; } .dpt-context-occupancy { gap: 24px; } .dpt-context-gauge { flex-basis: 104px; } }
 `
 
+    const projectDropCss = `
+.dpt-sidebar-drop {
+  position: fixed; box-sizing: border-box; z-index: 50; display: flex; align-items: center; justify-content: center;
+  padding: 12px; pointer-events: none; border-radius: 12px;
+  border: 1.5px dashed var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  animation: dpt-sidebar-drop-in .12s ease-out;
+}
+.dpt-sidebar-drop[data-kind='unsupported'] {
+  border-color: var(--dsw-alias-label-tertiary);
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 8%, transparent);
+}
+.dpt-sidebar-drop-card {
+  display: grid; justify-items: center; gap: 4px; box-sizing: border-box; width: max-content;
+  max-width: min(260px, calc(100vw - 40px)); padding: 12px 14px; border-radius: 10px;
+  text-align: center; color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  border: .5px solid var(--dsw-alias-border-l3, var(--dpt-line, rgb(128 128 128 / 25%)));
+  box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+}
+.dpt-sidebar-drop-card > svg { color: var(--dsw-alias-brand-primary); }
+.dpt-sidebar-drop[data-kind='unsupported'] .dpt-sidebar-drop-card > svg { color: var(--dsw-alias-label-tertiary); }
+.dpt-sidebar-drop-card strong { font-size: 13px; font-weight: 600; line-height: 18px; }
+.dpt-sidebar-drop-card span { font-size: 11.5px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
+@keyframes dpt-sidebar-drop-in { from { opacity: .5; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dpt-sidebar-drop { animation: none; } }
+`
+
     async function request(feature, payload = {}, signal) {
       const response = await fetch('api/dsh-powertools', {
         method: 'POST', headers: { 'content-type': 'application/json' },
@@ -1745,10 +1780,10 @@ window.__ModuleLoader__.load({
             }))))
     }
 
-    function ProjectDialog({ initial, close, onSaved, t }) {
+    function ProjectDialog({ initial, draft, close, onSaved, t }) {
       const [name, setName] = useState(initial?.name ?? '')
-      const [paths, setPaths] = useState(initial?.paths ?? [])
-      const [writable, setWritable] = useState(initial ? Boolean(initial.writable) : true)
+      const [paths, setPaths] = useState(initial?.paths ?? draft?.paths ?? [])
+      const [writable, setWritable] = useState(initial ? Boolean(initial.writable) : draft?.writable ?? true)
       const [activity, setActivity] = useState('')
       const [error, setError] = useState('')
       const nextBrowsePath = useRef(undefined)
@@ -7238,6 +7273,21 @@ window.__ModuleLoader__.load({
             }))))
     }
 
+    function SidebarDropOverlay({ store, t }) {
+      const drop = useSyncExternalStore(store.subscribe, store.getSnapshot)
+      if (!drop) return null
+      const unsupported = drop.kind === 'unsupported'
+      return h(React.Fragment, null,
+        h('style', null, projectDropCss),
+        h('div', {
+          className: 'dpt-sidebar-drop', 'data-kind': drop.kind, role: 'presentation',
+          style: { left: `${drop.left}px`, top: `${drop.top}px`, width: `${drop.width}px`, height: `${drop.height}px`, pointerEvents: 'none' },
+        }, h('div', { className: 'dpt-sidebar-drop-card' },
+          h(Icon, { name: unsupported ? 'folder' : 'folder-plus', size: 20 }),
+          h('strong', null, t('dropTitle')),
+          h('span', null, t(unsupported ? 'dropUnsupported' : 'dropHint')))))
+    }
+
     function OpenProjectDialog({ open, onCancel, openProject }) {
       useEffect(() => {
         if (!open) return
@@ -7256,13 +7306,14 @@ window.__ModuleLoader__.load({
       const navigation = ctx.uiWorkspace
       const menuId = `${PANEL}.project-folders`
       const filesTabId = `${PANEL}.files`
-      const createTarget = Symbol('create project')
       const lifetime = new AbortController()
       let target = null
       let installedPicker = null
       let disposeUI = () => {}
       let probe = null
       let revisionCounter = 0
+      let createDraftSeq = 0
+      let dropBusy = false
       const revisionListeners = new Set()
       const revisionStore = {
         getSnapshot: () => revisionCounter,
@@ -7288,17 +7339,109 @@ window.__ModuleLoader__.load({
           for (const listener of editorListeners) listener()
         },
       }
+      let dropState = null
+      const dropListeners = new Set()
+      const dropStore = {
+        getSnapshot: () => dropState,
+        subscribe(listener) {
+          dropListeners.add(listener)
+          return () => dropListeners.delete(listener)
+        },
+        set(next) {
+          if (dropState === next) return
+          if (dropState && next && dropState.left === next.left && dropState.top === next.top
+            && dropState.width === next.width && dropState.height === next.height && dropState.kind === next.kind) return
+          dropState = next
+          for (const listener of dropListeners) listener()
+        },
+      }
+      const createDraft = paths => ({ kind: 'create', id: ++createDraftSeq, paths: [...new Set(paths)] })
       const closeEditor = () => editor.set(null)
-      function showEditor(target) {
-        if (editor.getSnapshot() === target) return
+      function showEditor(next) {
+        if (editor.getSnapshot() === next) return
         // The narrow sidebar is itself a modal layer and traps Tab while open.
         if (document.querySelector('[data-sidebar-drawer]:not([data-sidebar-collapsed])')) {
           ctx.get?.('layout')?.toggleSidebar()
         }
-        editor.set(target)
+        editor.set(next)
       }
-      const openProject = () => showEditor(createTarget)
+      const openProject = () => showEditor(createDraft([]))
       const notify = (text, success = false) => ctx.contextMenus.notify(text, success)
+
+      function hostPathFor() {
+        const bridge = typeof window === 'undefined' ? undefined : window.__DSH_HOST_PATHS__
+        return bridge && typeof bridge.pathFor === 'function' ? file => bridge.pathFor(file) : null
+      }
+
+      function sidebarColumn() {
+        const toggle = document.querySelector('[data-sidebar-toggle]')
+        if (!toggle) return null
+        for (let node = toggle; node?.parentElement && node.parentElement !== document.body; node = node.parentElement) {
+          if (node.parentElement.style?.gridTemplateColumns) return node
+        }
+        const header = document.querySelector('[data-sidebar-workspace-header]')
+        if (header) {
+          for (let node = header; node?.parentElement && node.parentElement !== document.body; node = node.parentElement) {
+            if (node.parentElement.contains(toggle)) return node.parentElement
+          }
+        }
+        return null
+      }
+
+      function sidebarDropTarget() {
+        const column = sidebarColumn()
+        if (!column) return null
+        const rect = column.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 ? { column, rect } : null
+      }
+
+      function insideRect(event, rect) {
+        return event.clientX >= rect.left && event.clientX <= rect.right
+          && event.clientY >= rect.top && event.clientY <= rect.bottom
+      }
+
+      function hasBlockingModal(column) {
+        for (const modal of document.querySelectorAll('[role="dialog"][aria-modal="true"], dialog[open]')) {
+          if (!column.contains(modal)) return true
+        }
+        return false
+      }
+
+      function isFileDrag(dataTransfer) {
+        if (!dataTransfer) return false
+        let types = []
+        try { types = Array.from(dataTransfer.types ?? []) } catch { return false }
+        if (types.some(type => type.startsWith('application/x-dsh'))) return false
+        return types.includes('Files')
+      }
+
+      function droppedDirectoryPaths(dataTransfer) {
+        const files = dataTransfer?.files ? Array.from(dataTransfer.files) : []
+        const items = dataTransfer?.items ? Array.from(dataTransfer.items) : []
+        const pathFor = hostPathFor()
+        const seen = new Set()
+        const directories = []
+        if (items.length) {
+          let fileIndex = 0
+          for (const item of items) {
+            if (item.kind !== 'file') continue
+            const file = files[fileIndex++]
+            if (!file) continue
+            let directory = false
+            try {
+              directory = typeof item.webkitGetAsEntry === 'function' && item.webkitGetAsEntry()?.isDirectory === true
+            } catch { directory = false }
+            if (!directory || !pathFor) continue
+            let path = ''
+            try { path = pathFor(file) } catch { path = '' }
+            if (typeof path === 'string' && path && !seen.has(path)) {
+              seen.add(path)
+              directories.push(path)
+            }
+          }
+        }
+        return { directories, sawFile: files.length > 0 }
+      }
 
       async function openCreated({ workspaceId }) {
         const includesProject = () => workspaceList.getSnapshot().items.some(row => row.workspaceId === workspaceId)
@@ -7316,6 +7459,23 @@ window.__ModuleLoader__.load({
         try { await navigation.openWorkspace(workspaceId) } catch { /* The native Workspace service reports navigation failures. */ }
       }
 
+      async function createDroppedWorkspace(path) {
+        if (dropBusy) return
+        dropBusy = true
+        try {
+          const data = await request('projects', {
+            action: 'create', name: projectFolderName(path), paths: [path], writable: true,
+          }, lifetime.signal)
+          if (lifetime.signal.aborted) return
+          revisionStore.bump()
+          await openCreated(data)
+        } catch (reason) {
+          if (!lifetime.signal.aborted) notify(reason?.message || t('dropFailed'))
+        } finally {
+          dropBusy = false
+        }
+      }
+
       function enable() {
         const disposers = []
         disposers.push(access.whenAccess('workspace/create', () => ctx.slots.inject('sidebar.workspaces.directoryFlow', () =>
@@ -7323,8 +7483,8 @@ window.__ModuleLoader__.load({
         // Keep the draft in the window overlay across sidebar and drawer layout changes.
         disposers.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: menuId, locale: PROJECT_LOCALE }, ({ t }) => {
           const activeTarget = useSyncExternalStore(editor.subscribe, editor.getSnapshot)
-          if (activeTarget === createTarget) return h(ProjectDialog, {
-            t, close: closeEditor,
+          if (activeTarget && typeof activeTarget === 'object') return h(ProjectDialog, {
+            key: activeTarget.id, draft: activeTarget, t, close: closeEditor,
             onSaved: project => { closeEditor(); revisionStore.bump(); void openCreated(project) },
           })
           return activeTarget && h(ManageProjectDialog, {
@@ -7332,6 +7492,91 @@ window.__ModuleLoader__.load({
             onSaved: () => { closeEditor(); revisionStore.bump(); notify(t('saved'), true) },
           })
         })))
+        disposers.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: `${menuId}.drop`, locale: PROJECT_LOCALE }, ({ t }) =>
+          h(SidebarDropOverlay, { store: dropStore, t }))))
+
+        let dropClearTimer = null
+        const cancelDropClear = () => {
+          if (dropClearTimer === null) return
+          clearTimeout(dropClearTimer)
+          dropClearTimer = null
+        }
+        const clearDrop = () => { cancelDropClear(); dropStore.set(null) }
+        const scheduleDropClear = (delay = 120) => {
+          cancelDropClear()
+          dropClearTimer = setTimeout(() => { dropClearTimer = null; dropStore.set(null) }, delay)
+        }
+        const onSidebarDragOver = event => {
+          if (!isFileDrag(event.dataTransfer)) { clearDrop(); return }
+          const target = sidebarDropTarget()
+          if (!target || !insideRect(event, target.rect) || hasBlockingModal(target.column)) {
+            clearDrop()
+            return
+          }
+          event.preventDefault()
+          event.stopPropagation()
+          event.stopImmediatePropagation?.()
+          try { event.dataTransfer.dropEffect = 'copy' } catch { /* Read-only in some synthetic events. */ }
+          dropStore.set({
+            left: target.rect.left, top: target.rect.top, width: target.rect.width, height: target.rect.height,
+            kind: hostPathFor() ? 'ready' : 'unsupported',
+          })
+          // A cancelled external drag does not always deliver dragleave/dragend; dragover repeats while active.
+          scheduleDropClear(1200)
+        }
+        const onSidebarDragLeave = event => {
+          if (!dropState) return
+          const target = sidebarDropTarget()
+          // A cancelled external drag can report (0, 0), which lies inside a sidebar anchored at the window edge.
+          if (!target || !insideRect(event, target.rect) || (event.clientX === 0 && event.clientY === 0)) clearDrop()
+          else scheduleDropClear(120)
+        }
+        const onSidebarDrop = event => {
+          if (!isFileDrag(event.dataTransfer)) return
+          const target = sidebarDropTarget()
+          if (!target || !insideRect(event, target.rect) || hasBlockingModal(target.column)) {
+            clearDrop()
+            return
+          }
+          event.preventDefault()
+          event.stopPropagation()
+          event.stopImmediatePropagation?.()
+          clearDrop()
+          if (!hostPathFor()) { notify(t('dropUnsupported')); return }
+          const { directories, sawFile } = droppedDirectoryPaths(event.dataTransfer)
+          if (!directories.length) {
+            if (sawFile) notify(t('dropFoldersOnly'))
+            return
+          }
+          if (directories.length === 1) void createDroppedWorkspace(directories[0])
+          else showEditor(createDraft(directories))
+        }
+        const onSidebarKeyDown = event => {
+          if (event.key === 'Escape' && dropState) clearDrop()
+        }
+        window.addEventListener('dragenter', onSidebarDragOver, true)
+        window.addEventListener('dragover', onSidebarDragOver, true)
+        window.addEventListener('dragleave', onSidebarDragLeave, true)
+        window.addEventListener('drop', onSidebarDrop, true)
+        window.addEventListener('dragend', clearDrop, true)
+        window.addEventListener('keydown', onSidebarKeyDown, true)
+        window.addEventListener('mouseup', clearDrop, true)
+        window.addEventListener('blur', clearDrop)
+        document.addEventListener('visibilitychange', clearDrop)
+        disposers.push(() => {
+          cancelDropClear()
+          window.removeEventListener('dragenter', onSidebarDragOver, true)
+          window.removeEventListener('dragover', onSidebarDragOver, true)
+          window.removeEventListener('dragleave', onSidebarDragLeave, true)
+          window.removeEventListener('drop', onSidebarDrop, true)
+          window.removeEventListener('dragend', clearDrop, true)
+          window.removeEventListener('keydown', onSidebarKeyDown, true)
+          window.removeEventListener('mouseup', clearDrop, true)
+          window.removeEventListener('blur', clearDrop)
+          document.removeEventListener('visibilitychange', clearDrop)
+          dropBusy = false
+          dropStore.set(null)
+        })
         disposers.push(ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({ name: 'contextMenu.icon', key: menuId }, () => h(Icon, { name: 'folder-plus' }))))
         disposers.push(ctx.contextMenus.register({
           id: menuId, target: 'workspace', order: 150,

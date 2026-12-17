@@ -15,12 +15,18 @@ import { instructionOperations } from '../lib/instructions.js'
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url)))
 
-test('DSH and default SemVer semantics admit the reviewed releases', () => {
+test('DSH and default SemVer semantics admit reviewed and future 0.3.x releases', () => {
   for (const includePrerelease of [true, false]) {
-    for (const version of ['0.3.0-rc.3', '0.3.0-rc.2', '0.3.0-rc.1', '0.2.3-alpha.2', '0.2.2-rc.5']) {
+    for (const version of [
+      '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.10',
+      '0.3.0', '0.3.1', '0.3.99', '0.2.3-alpha.2', '0.2.2-rc.5',
+    ]) {
       assert.ok(semver.satisfies(version, manifest.engines.dsh, { includePrerelease }))
     }
-    for (const version of ['0.2.3-alpha.1', '0.2.2-rc.4', '0.2.4', '0.3.0-alpha.1', '0.3.0-rc.4']) {
+    for (const version of [
+      '0.2.3-alpha.1', '0.2.2-rc.4', '0.2.4', '0.3.0-alpha.1', '0.3.0-rc.0',
+      '0.4.0-rc.1', '0.4.0',
+    ]) {
       assert.ok(!semver.satisfies(version, manifest.engines.dsh, { includePrerelease }))
     }
   }

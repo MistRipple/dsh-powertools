@@ -1402,7 +1402,71 @@ smoke: try {
       return new Set([...text.getClientRects()].map(rect => rect.top)).size > 1
     }), 'the full physical path wraps across lines on a narrow screen')
     await button('取消', removal).click()
+    await removal.waitFor({ state: 'hidden' })
     assert.equal(await readFile(rule, 'utf8'), '# Isolated project instructions\n')
+    if (desktop) {
+      const dropSingle = path.join(cwd, 'Dropped single')
+      const dropMultiA = path.join(cwd, 'Dropped multi A')
+      const dropMultiB = path.join(cwd, 'Dropped multi B')
+      await Promise.all([dropSingle, dropMultiA, dropMultiB].map(directory => mkdir(directory)))
+      const dropPoint = await page.evaluate(() => {
+        const toggle = document.querySelector('[data-sidebar-toggle]')
+        let column = null
+        for (let node = toggle; node?.parentElement && node.parentElement !== document.body; node = node.parentElement) {
+          if (node.parentElement.style?.gridTemplateColumns) { column = node; break }
+        }
+        const rect = (column ?? toggle)?.getBoundingClientRect()
+        if (!rect) return null
+        return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2), width: rect.width }
+      })
+      assert.ok(dropPoint?.width > 100, `sidebar column available for drop: ${JSON.stringify(dropPoint)}`)
+      const dragClient = await page.context().newCDPSession(page)
+      async function dragStart(files) {
+        const data = { items: [], files, dragOperationsMask: 1 }
+        await dragClient.send('Input.dispatchDragEvent', { type: 'dragEnter', x: dropPoint.x, y: dropPoint.y, data })
+        await dragClient.send('Input.dispatchDragEvent', { type: 'dragOver', x: dropPoint.x, y: dropPoint.y, data })
+        return data
+      }
+      async function dragDrop(data) {
+        await dragClient.send('Input.dispatchDragEvent', { type: 'drop', x: dropPoint.x, y: dropPoint.y, data })
+      }
+      const cancelData = await dragStart([dropSingle])
+      await page.locator('.dpt-sidebar-drop').waitFor()
+      await dragClient.send('Input.dispatchDragEvent', { type: 'dragCancel', x: dropPoint.x, y: dropPoint.y, data: cancelData })
+      await page.locator('.dpt-sidebar-drop').waitFor({ state: 'hidden', timeout: 5000 })
+      assert.equal(await page.locator('[data-row-key^="workspace:"]').filter({ hasText: 'Dropped single' }).count(), 0)
+
+      const singleData = await dragStart([dropSingle])
+      await page.locator('.dpt-sidebar-drop').waitFor()
+      await dragDrop(singleData)
+      await page.locator('.dpt-sidebar-drop').waitFor({ state: 'hidden' })
+      assert.equal(await page.getByRole('dialog', { name: '创建项目', exact: true }).count(), 0)
+      const droppedSingleRow = page.locator('[data-row-key^="workspace:"]').filter({ hasText: 'Dropped single' }).first()
+      await droppedSingleRow.waitFor()
+      const singleWorkspaceId = (await droppedSingleRow.getAttribute('data-row-key')).replace(/^workspace:/, '')
+      assert.deepEqual((await api('projects', { action: 'read', workspaceId: singleWorkspaceId })).value.paths, [dropSingle])
+
+      const multiData = await dragStart([dropMultiA, dropMultiB])
+      await page.locator('.dpt-sidebar-drop').waitFor()
+      await dragDrop(multiData)
+      await page.locator('.dpt-sidebar-drop').waitFor({ state: 'hidden' })
+      const dropDialog = page.getByRole('dialog', { name: '创建项目', exact: true })
+      await dropDialog.waitFor()
+      const droppedRows = dropDialog.getByRole('region', { name: '工程目录' }).getByRole('listitem').locator('[dir="ltr"]')
+      assert.deepEqual(await droppedRows.allTextContents(), [dropMultiA, dropMultiB])
+      const createDropped = button('创建项目', dropDialog)
+      assert.ok(await createDropped.isDisabled())
+      await dropDialog.getByRole('textbox', { name: '项目名称', exact: true }).fill('Dropped multi project')
+      assert.ok(await createDropped.isEnabled())
+      await createDropped.click()
+      await dropDialog.waitFor({ state: 'hidden' })
+      const droppedMultiRow = page.locator('[data-row-key^="workspace:"]').filter({ hasText: 'Dropped multi project' }).first()
+      await droppedMultiRow.waitFor()
+      const multiWorkspaceId = (await droppedMultiRow.getAttribute('data-row-key')).replace(/^workspace:/, '')
+      assert.deepEqual((await api('projects', { action: 'read', workspaceId: multiWorkspaceId })).value.paths, [dropMultiA, dropMultiB])
+      await dragClient.detach()
+      console.log('PASS sidebar folder drop creates one workspace directly or prefills the multi-folder project dialog')
+    }
     assert.deepEqual(pageErrors, [])
     console.log(`PASS ${expectedVersion} project picker selection, typed paths, saved sources and narrow instruction removal`)
     break smoke

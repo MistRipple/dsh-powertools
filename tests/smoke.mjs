@@ -1298,6 +1298,19 @@ smoke: try {
     sessionDelete: true, projects: true, projectDirectoryPicker: capabilities.projectDirectoryPicker, sessionSearch: true, sessionAnalysis: true, environment: true, mcp: true, credentials: true, skills: true, instructions: true, jobs: true, schedule: true, enhance: true, agentTeam: true,
   })
   if (projectsOnly) {
+    // The sidebar plus must open PowerTools' project dialog (not the host's single-folder chooser), with the multi-folder picker available.
+    const addWorkspace = page.getByRole('button', { name: '添加工作区', exact: true }).first()
+    await addWorkspace.waitFor()
+    await addWorkspace.click()
+    const createDialog = page.getByRole('dialog', { name: '创建项目', exact: true })
+    await createDialog.waitFor()
+    await button('添加文件夹', createDialog).click()
+    const createPicker = page.getByRole('dialog', { name: '选择工程目录', exact: true })
+    await createPicker.waitFor()
+    await button('返回项目', createPicker).click()
+    await button('取消', createDialog).click()
+    await createDialog.waitFor({ state: 'hidden' })
+    console.log('PASS sidebar add workspace opens the multi-folder project dialog')
     // An existing source starts the real folder browser inside this test's temporary workspace.
     const existing = path.join(cwd, 'Original source')
     const folderName = 'LongFolderName'.repeat(6)
@@ -1453,7 +1466,8 @@ smoke: try {
         const css = getComputedStyle(node), nativeCSS = getComputedStyle(primary)
         return {
           shape: [a.width === a.height && a.width === b.width && a.height === b.height,
-            Math.abs(a.top - b.top) < .5, a.right < b.left && primary.previousElementSibling.contains(node),
+            Math.abs(a.top - b.top) < .5,
+            a.right < b.left && node.closest('[data-composer-card]') === primary.closest('[data-composer-card]'),
             css.borderRadius === nativeCSS.borderRadius, css.getPropertyValue('corner-shape') === nativeCSS.getPropertyValue('corner-shape')],
           fill: css.backgroundColor, image: css.backgroundImage, opacity: css.opacity,
         }

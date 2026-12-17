@@ -17,10 +17,10 @@ const manifest = JSON.parse(await readFile(new URL('../package.json', import.met
 
 test('DSH and default SemVer semantics admit the reviewed releases', () => {
   for (const includePrerelease of [true, false]) {
-    for (const version of ['0.3.0-rc.1', '0.2.3-alpha.2', '0.2.2-rc.5']) {
+    for (const version of ['0.3.0-rc.3', '0.3.0-rc.2', '0.3.0-rc.1', '0.2.3-alpha.2', '0.2.2-rc.5']) {
       assert.ok(semver.satisfies(version, manifest.engines.dsh, { includePrerelease }))
     }
-    for (const version of ['0.2.3-alpha.1', '0.2.2-rc.4', '0.2.4', '0.3.0-alpha.1']) {
+    for (const version of ['0.2.3-alpha.1', '0.2.2-rc.4', '0.2.4', '0.3.0-alpha.1', '0.3.0-rc.4']) {
       assert.ok(!semver.satisfies(version, manifest.engines.dsh, { includePrerelease }))
     }
   }

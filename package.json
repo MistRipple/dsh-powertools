@@ -1,6 +1,6 @@
 {
   "name": "dsh-powertools",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Multi-folder workspaces, cross-project file search, session tools, MCP management, skills and prompt enhancement for DeepSeek Harness",
   "license": "MIT",
   "author": "MistRipple",
